@@ -3,9 +3,12 @@
 //! clients recognise it by that name. Its states, hitbox and cuboid model live
 //! here; players are hurt by the game (`game/brute.rs`).
 
-use super::{Damage, DamageKind, Mob, MobEvent, MobWorld, Part, Polygon, Species, anim::Poses};
+use super::{
+    Damage, DamageKind, Mob, MobEvent, MobWorld, Part, Polygon, Species, Who, anim::Poses,
+};
 use crate::mesher::Vertex;
 use horizon_core::geometry::Vec3;
+use horizon_core::random::RandomSource;
 use std::sync::Arc;
 
 pub const NAME: &str = "Mutant Brute";
@@ -19,6 +22,9 @@ const JUMP: f64 = 0.42;
 /// 24 m/s² at 20 ticks a second.
 const GRAVITY: f64 = 0.06;
 const DETECTION: f64 = 32.0;
+/// Two blocks a second while nothing is in sight.
+const WANDER_SPEED: f64 = 0.1;
+const REPATH: u32 = 20;
 
 const SMASH_WINDUP: u32 = 8;
 const SMASH_END: u32 = 12;
@@ -61,6 +67,12 @@ pub struct Brute {
     swings: u8,
     /// Set by the game for the critical hit it is about to deal.
     pub critical: bool,
+    /// Where it is strolling to.
+    wander: Option<[f64; 3]>,
+    /// When the stroll, or the pause after it, ends.
+    wander_until: u32,
+    /// The tick of the next path search.
+    repath: u32,
 }
 
 pub fn is_brute(m: &Mob) -> bool {
@@ -170,16 +182,113 @@ fn ring(m: &Mob, radius: f64, events: &mut Vec<MobEvent>) {
     }
 }
 
+fn is_prey(species: Species) -> bool {
+    matches!(species, Species::Villager | Species::IronGolem)
+}
+
+fn face(m: &mut Mob, dx: f64, dz: f64) {
+    let yaw = (-dx).atan2(dz).to_degrees() as f32;
+    m.yaw = yaw;
+    m.body_yaw = yaw;
+    m.head_yaw = yaw;
+}
+
+/// Hurts the villagers and iron golems within `radius`.
+fn strike_prey(m: &Mob, w: &MobWorld, radius: f64, amount: f32, events: &mut Vec<MobEvent>) {
+    let source = Damage {
+        kind: DamageKind::MobAttack,
+        attacker: Some(Who::Mob(m.id)),
+        from: Some(feet(m)),
+    };
+    for prey in w.others {
+        if prey.alive && is_prey(prey.species) && m.distance_sqr(prey.position) <= radius * radius {
+            events.push(MobEvent::AttackMob {
+                target: prey.id,
+                amount,
+                source,
+            });
+        }
+    }
+}
+
+/// Sets the horizontal velocity towards `goal`, around obstacles when the
+/// pathfinder knows a way and straight at it when it does not.
+fn walk(m: &mut Mob, w: &MobWorld, goal: Vec3, speed: f64, velocity: &mut Vec3) {
+    if m.age >= m.extra.brute.repath {
+        // A search needs ground under the feet; try again next tick without it.
+        if m.on_ground || m.fluids.in_water {
+            m.extra.brute.repath = m.age + REPATH;
+            m.ai.nav.stop();
+            m.update_max_visited_nodes();
+            m.ai.nav.path = m.create_path_to_entity(w, [goal.x, goal.y, goal.z], 1);
+        }
+    }
+    let width = m.width();
+    let position = m.position;
+    let mut next = goal;
+    if let Some(path) = m.ai.nav.path.as_mut() {
+        while !path.is_done() {
+            let node = path.entity_pos_at(path.next, width);
+            if (node.x - position.x).hypot(node.z - position.z) > 0.5 {
+                next = node;
+                break;
+            }
+            path.advance();
+        }
+    }
+    let (dx, dz) = (next.x - position.x, next.z - position.z);
+    let distance = dx.hypot(dz);
+    if distance < 1.0e-4 {
+        return;
+    }
+    face(m, dx, dz);
+    velocity.x = dx / distance * speed;
+    velocity.z = dz / distance * speed;
+    if m.horizontal_collision && m.on_ground {
+        velocity.y = JUMP;
+    }
+}
+
+/// Strolls to random spots, pausing to look around between them.
+fn wander(m: &mut Mob, w: &MobWorld, velocity: &mut Vec3) {
+    if let Some([x, y, z]) = m.extra.brute.wander {
+        let arrived = (x - m.position.x).hypot(z - m.position.z) < 1.5;
+        if arrived || m.age >= m.extra.brute.wander_until {
+            m.extra.brute.wander = None;
+            m.extra.brute.wander_until = m.age + 40 + (m.random.next_float() * 40.0) as u32;
+            m.ai.nav.stop();
+        } else {
+            walk(m, w, Vec3::new(x, y, z), WANDER_SPEED, velocity);
+        }
+    } else if m.age >= m.extra.brute.wander_until {
+        let x = m.position.x + (m.random.next_double() - 0.5) * 20.0;
+        let z = m.position.z + (m.random.next_double() - 0.5) * 20.0;
+        m.extra.brute.wander = Some([x, m.position.y, z]);
+        m.extra.brute.wander_until = m.age + 160;
+        m.extra.brute.repath = m.age;
+    } else if m.age % 20 == 0 {
+        m.head_yaw = m.body_yaw + (m.random.next_float() - 0.5) * 100.0;
+    }
+}
+
 /// The brute's whole AI step, in place of the zombie's.
 pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
-    let target = w
+    let near = |p: Vec3| m.distance_sqr(p) <= DETECTION * DETECTION;
+    let player = w
         .player
         .as_ref()
         .filter(|p| p.alive && !p.creative)
-        .map(|p| p.position)
-        .filter(|p| m.distance_sqr(*p) <= DETECTION * DETECTION);
-    // Nobody to fight (creative, spectator, dead or too far): drop the attack
-    // in progress and stand idle.
+        .map(|p| p.position);
+    // Creative players are ignored; villagers and iron golems never are.
+    let target = w
+        .others
+        .iter()
+        .filter(|s| s.alive && is_prey(s.species))
+        .map(|s| s.position)
+        .chain(player)
+        .filter(|p| near(*p))
+        .min_by(|a, b| m.distance_sqr(*a).total_cmp(&m.distance_sqr(*b)));
+    // Nobody to fight: drop the attack in progress and go back to strolling.
     if target.is_none()
         && !matches!(
             m.extra.brute.state,
@@ -193,12 +302,10 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
     match m.extra.brute.state {
         BossState::Chasing => {
             if let Some(target) = target {
+                m.extra.brute.wander = None;
                 let (dx, dz) = (target.x - m.position.x, target.z - m.position.z);
                 let distance = dx.hypot(dz);
-                let yaw = (-dx).atan2(dz).to_degrees() as f32;
-                m.yaw = yaw;
-                m.body_yaw = yaw;
-                m.head_yaw = yaw;
+                face(m, dx, dz);
                 let level = (target.y - m.position.y).abs() < 3.0;
                 if m.age >= m.extra.brute.roar_ready {
                     m.extra.brute.roar_ready = m.age + ROAR_COOLDOWN;
@@ -219,12 +326,10 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
                     velocity.y = 0.325;
                     enter(m, BossState::GroundSlam, events);
                 } else if distance > 1.6 {
-                    velocity.x = dx / distance * SPEED;
-                    velocity.z = dz / distance * SPEED;
-                    if m.horizontal_collision && m.on_ground {
-                        velocity.y = JUMP;
-                    }
+                    walk(m, w, target, SPEED, &mut velocity);
                 }
+            } else {
+                wander(m, w, &mut velocity);
             }
         }
         BossState::MeleeSmash => {
@@ -238,6 +343,7 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
                     push: 1.2,
                     lift: 0.5,
                 });
+                strike_prey(m, w, 2.8, 12.0, events);
             }
             if elapsed >= SMASH_END {
                 enter(m, BossState::Chasing, events);
@@ -259,6 +365,7 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
                     // 11 blocks a second.
                     lift: 0.55,
                 });
+                strike_prey(m, w, 6.0, 8.0, events);
             }
             Some(landed) if m.age - landed >= SLAM_RECOVER => {
                 enter(m, BossState::Chasing, events);
@@ -290,6 +397,9 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
                 enter(m, BossState::Chasing, events);
             }
         }
+    }
+    if m.fluids.in_water {
+        velocity.y = 0.1;
     }
     m.velocity = velocity;
     m.travel(w, Vec3::ZERO, events);
@@ -403,26 +513,48 @@ fn model(m: &Mob, alpha: f32) -> Vec<(Part, u32)> {
     const SHIRT: u32 = 0x00_8B8B;
     const PANTS: u32 = 0x3B_2E7E;
     const EYES: u32 = 0x11_1111;
-    // About 12 degrees forward.
-    const LEAN: f32 = 0.21;
+    // About 15 degrees forward.
+    const LEAN: f32 = 0.262;
+    const TEAL: u32 = 0x00_A3A3;
+    const DARK_TEAL: u32 = 0x00_6B6B;
+    const MOSS: u32 = 0x3C_5E28;
+    const DARK_PANTS: u32 = 0x2C_2260;
     let mut parts = Vec::new();
     let mut add = |pivot, from, size, x_rot, rgb| {
         parts.push((cuboid("brute", pivot, from, size, x_rot), rgb));
     };
-    // The torso, 1.5 x 1.25 x 0.95 blocks, and the skin showing through it.
+    // The broad torso, 1.625 x 1.25 x 0.95 blocks, and the skin showing through it.
     let chest = [0.0, 1.0, 0.0];
-    add(chest, [-12.0, -20.0, -7.6], [24.0, 20.0, 15.2], LEAN, SHIRT);
+    add(chest, [-13.0, -20.0, -7.6], [26.0, 20.0, 15.2], LEAN, SHIRT);
     for (from, size) in [
         // Shoulders.
-        ([-12.2, -20.2, -7.8], [7.0, 5.0, 15.6]),
-        ([7.2, -20.2, -7.8], [5.0, 3.0, 15.6]),
+        ([-13.2, -20.2, -7.8], [8.0, 5.0, 15.6]),
+        ([8.2, -20.2, -7.8], [5.0, 3.0, 15.6]),
         // Tears in the front and back.
         ([1.0, -10.0, -7.75], [6.0, 5.0, 0.2]),
         ([4.0, -5.0, -7.75], [3.0, 3.0, 0.2]),
         ([-9.0, -6.0, -7.75], [4.0, 6.0, 0.2]),
+        ([-13.0, -15.0, -7.75], [3.0, 2.0, 0.2]),
+        ([9.0, -13.0, -7.75], [2.0, 2.0, 0.2]),
         ([-3.0, -15.0, 7.55], [8.0, 7.0, 0.2]),
+        ([6.0, -7.0, 7.55], [5.0, 4.0, 0.2]),
+        ([-11.0, -5.0, 7.55], [4.0, 3.0, 0.2]),
     ] {
         add(chest, from, size, LEAN, SKIN);
+    }
+    // Lighter and darker threads around the tears.
+    for (from, size, rgb) in [
+        ([-6.0, -18.0, -7.72], [4.0, 2.0, 0.2], TEAL),
+        ([7.0, -10.0, -7.72], [2.0, 3.0, 0.2], TEAL),
+        ([-9.0, -8.0, -7.72], [2.0, 2.0, 0.2], DARK_TEAL),
+        ([-1.0, -5.0, -7.72], [3.0, 2.0, 0.2], DARK_TEAL),
+        ([-4.0, -18.0, -7.78], [2.0, 2.0, 0.2], MOSS),
+        ([3.0, -8.0, -7.8], [2.0, 2.0, 0.2], MOSS),
+        ([-9.0, -13.0, 7.52], [4.0, 3.0, 0.2], TEAL),
+        ([5.0, -17.0, 7.52], [5.0, 3.0, 0.2], DARK_TEAL),
+        ([-1.0, -13.0, 7.62], [3.0, 3.0, 0.2], MOSS),
+    ] {
+        add(chest, from, size, LEAN, rgb);
     }
     add(
         [0.0, 1.0, 0.0],
@@ -437,9 +569,14 @@ fn model(m: &Mob, alpha: f32) -> Vec<(Part, u32)> {
         add(hip, [-4.0, 0.0, -4.0], [8.0, 12.0, 8.0], rot, PANTS);
         add(hip, [-3.8, 12.0, -3.8], [7.6, 6.0, 7.6], rot, SKIN);
         add(hip, [-4.0, 12.0, -4.0], [3.0, 3.0, 8.0], rot, PANTS);
+        // Rips and stains, front and back.
+        add(hip, [0.5, 6.0, -4.15], [2.0, 2.0, 0.2], rot, SKIN);
+        add(hip, [-3.0, 2.0, -4.12], [3.0, 2.0, 0.2], rot, DARK_PANTS);
+        add(hip, [-2.0, 8.0, 3.95], [3.0, 3.0, 0.2], rot, SKIN);
+        add(hip, [1.0, 3.0, 3.92], [2.0, 3.0, 0.2], rot, DARK_PANTS);
     }
     // Extra-long arms, 0.46 x 1.75 x 0.46 blocks, with teal cuffs.
-    for (x, rot) in [(-15.7, arms[0]), (15.7, arms[1])] {
+    for (x, rot) in [(-16.7, arms[0]), (16.7, arms[1])] {
         let shoulder = [x, -14.0, -4.0];
         add(
             shoulder,
