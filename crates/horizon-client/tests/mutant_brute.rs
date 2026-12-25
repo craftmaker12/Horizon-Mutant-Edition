@@ -74,3 +74,13 @@ fn a_kill_command_is_not_survived() {
     hit(&mut m, DamageKind::GenericKill, f32::MAX);
     assert!(!m.alive());
 }
+
+/// The game's own mod reader accepts the built-in items.
+#[test]
+fn the_built_in_mod_loads_with_both_items() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("mutant-content");
+    let package = horizon_mods::Package::read(&root).unwrap();
+    let content = horizon_mods::Content::read(&root, &package.manifest).unwrap();
+    assert_eq!(content.items.len(), 2);
+    assert_eq!(content.creative_tabs.len(), 1);
+}

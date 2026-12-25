@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "mutant:item/mutant_brute_spawn_egg"
+  }
+}

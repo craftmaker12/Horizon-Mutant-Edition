@@ -1,0 +1,8 @@
+{
+  "title": "Mutant Edition",
+  "icon": "mutant:mutant_brute_spawn_egg",
+  "items": [
+    "mutant:mutant_brute_spawn_egg",
+    "mutant:mutant_tracker"
+  ]
+}

@@ -228,6 +228,7 @@ mod native_server;
 mod native_shaders;
 mod native_visuals;
 mod native_world_read;
+mod mutant_content;
 mod natural_spawning;
 mod nautili;
 mod net_harness;
@@ -2645,6 +2646,8 @@ struct Game<'a> {
     spawners: spawner::SpawnerState,
     /// Reused candidate buffers for natural spawning.
     spawn_scratch: natural_spawning::SpawnScratch,
+    /// The last day a Mutant Brute came out at night.
+    mutant_night: i64,
     trident_model: Option<horizon_client::mobs::Part>,
     arrow_model: Option<horizon_client::mobs::Part>,
     bee_stinger_model: Option<horizon_client::mobs::Part>,
@@ -19094,6 +19097,7 @@ impl<'a> Game<'a> {
             creaking: Default::default(),
             spawners: Default::default(),
             spawn_scratch: Default::default(),
+            mutant_night: 0,
             trident_model: prepared.trident_model,
             arrow_model: prepared.arrow_model,
             bee_stinger_model: prepared.bee_stinger_model,

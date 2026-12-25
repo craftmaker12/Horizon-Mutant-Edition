@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:paper",
+  "max_stack_size": 64,
+  "components": {
+    "minecraft:item_model": "mutant:mutant_brute_spawn_egg",
+    "minecraft:item_name": {
+      "translate": "item.mutant.mutant_brute_spawn_egg"
+    }
+  }
+}

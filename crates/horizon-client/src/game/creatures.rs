@@ -856,6 +856,7 @@ impl Game<'_> {
             self.tick_village_siege();
         }
         self.tick_raids();
+        self.tick_mutant_night();
         horizon_client::spans::time("tick_creature_entities", || self.tick_creature_entities())
     }
     /// `DistanceManager.inEntityTickingRange` in an entity-ticking chunk
@@ -5721,6 +5722,8 @@ impl Game<'_> {
                 }
                 return Ok(thrown);
             }
+            "mutant:mutant_brute_spawn_egg" => return Ok(self.use_brute_egg(stack)),
+            "mutant:mutant_tracker" => return Ok(self.use_mutant_tracker()),
             _ if item.ends_with("_spawn_egg") => return self.use_spawn_egg(stack),
             _ => match horizon_client::projectiles::thrown_by_item(item) {
                 Some(t) => ProjectileKind::Thrown(t),

@@ -55,6 +55,7 @@ pub fn item_places_entity_on_tap(item: &str) -> bool {
 /// Surface-targeted actions should not wait for a long press.
 pub fn item_uses_on_tap(item: &str) -> bool {
     item_places_entity_on_tap(item)
+        || matches!(item, "mutant:mutant_brute_spawn_egg" | "mutant:mutant_tracker")
         || item
             .strip_prefix("minecraft:")
             .is_some_and(|id| id.ends_with("_bucket") && id != "milk_bucket")

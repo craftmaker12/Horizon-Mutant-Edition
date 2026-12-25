@@ -282,6 +282,10 @@ pub(super) fn content_root(
             native.push(found);
         }
     }
+    match super::mutant_content::install(&here) {
+        Ok(path) => native.push(path),
+        Err(e) => log::warn!("Horizon: the Mutant Edition items were not installed: {e}"),
+    }
     let native_ids: std::collections::BTreeSet<_> = native
         .iter()
         .filter_map(|path| Package::read(path).ok().map(|p| p.manifest.id))
