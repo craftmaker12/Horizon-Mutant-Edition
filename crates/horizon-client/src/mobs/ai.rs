@@ -604,6 +604,11 @@ pub fn tick(
         {
             super::equine::stand_tick(m);
         }
+    } else if super::brute::is_brute(m) {
+        super::brute::ensure(m);
+        if m.alive() {
+            super::brute::ai_step(m, w, events);
+        }
     } else {
         ai_step(m, w, level_random, events);
     }

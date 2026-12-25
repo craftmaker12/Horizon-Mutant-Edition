@@ -154,6 +154,7 @@ fn parses_vanilla_commands() {
         "setblock"
     );
     assert_eq!(run("summon zombie ~ ~ ~ {NoAI:1b}").unwrap().0, "summon");
+    assert_eq!(run("summon mutant_brute").unwrap().0, "summon");
     assert_eq!(run("difficulty hard").unwrap().0, "difficulty");
     assert_eq!(run("say hello @p").unwrap().0, "say");
     let reg = reg();

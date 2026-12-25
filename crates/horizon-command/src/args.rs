@@ -1206,7 +1206,9 @@ impl ArgType {
                 // ResourceArgument: the element must exist.
                 let id = read_identifier(reader)?;
                 let registry = kind.registry();
-                if !reg.ids(registry).contains(&id) {
+                // The Horizon boss is no registry entry, but `/summon` takes it.
+                let boss = registry == "minecraft:entity_type" && id == "minecraft:mutant_brute";
+                if !boss && !reg.ids(registry).contains(&id) {
                     return Err(CommandError::tr_at(
                         "argument.resource.not_found",
                         &[&id, &registry],

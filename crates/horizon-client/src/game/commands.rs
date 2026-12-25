@@ -2013,6 +2013,14 @@ impl Game<'_> {
             return Err(err("commands.summon.invalidPosition", &[]));
         }
         let short = kind.trim_start_matches("minecraft:").to_owned();
+        if short == "mutant_brute" {
+            let name = Text::literal(horizon_client::mobs::brute::NAME);
+            if !self.summon_brute(pos) {
+                return Err(err("commands.summon.failed", &[]));
+            }
+            self.feedback(Text::translate("commands.summon.success", &[name]));
+            return Ok(1);
+        }
         if let Some(Arg::Str(nbt)) = ctx.get("nbt").cloned() {
             // With an NBT argument the entity is built from it, unfinalized.
             if self.ui.difficulty == 0

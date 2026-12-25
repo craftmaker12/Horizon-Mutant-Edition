@@ -19,6 +19,7 @@ pub mod bee;
 pub mod body_anim;
 pub mod brain;
 pub mod breeze;
+pub mod brute;
 pub mod camel;
 pub mod caravan;
 pub mod combat;
@@ -791,6 +792,8 @@ pub fn anger_left(anger_end: i64, game_time: i64) -> i32 {
 /// Species-specific persistent state (variants, colours, taming, ageing...).
 #[derive(Clone, Debug, Default)]
 pub struct Extra {
+    /// The Mutant Brute's state, used only by a zombie with its name.
+    pub brute: brute::Brute,
     /// `Rabbit.moreCarrotTicks`: how long it is full of carrots (saved as `MoreCarrotTicks`).
     pub more_carrot_ticks: i32,
     /// `Ocelot.DATA_TRUSTING`: it no longer runs from players.
@@ -1222,6 +1225,18 @@ impl MannequinDescription {
 /// Events a mob tick asks the game to act on.
 #[derive(Clone, Debug)]
 pub enum MobEvent {
+    /// A Mutant Brute's blow on every player within `radius`.
+    BruteStrike {
+        at: [f64; 3],
+        radius: f64,
+        damage: f32,
+        push: f64,
+        lift: f64,
+    },
+    /// A Mutant Brute's roar calls its minions.
+    BruteMinions {
+        at: [f64; 3],
+    },
     /// Squid.handleEntityEvent(19), resetting the remote tentacle cycle.
     SquidCycle {
         mob: u32,
@@ -2641,6 +2656,9 @@ impl Mob {
         // IronGolem.hurtServer: the crack level before the damage, compared after.
         let crackiness = (self.species() == Species::IronGolem).then(|| golem::crackiness(self));
         let mut amount = if reflected { 1000.0 } else { amount };
+        if !brute::accept_damage(self, &mut amount, &source) {
+            return false;
+        }
         if self.species() == Species::Armadillo {
             amount = armadillo::reduce_damage(self, amount);
         }
@@ -2788,6 +2806,7 @@ impl Mob {
             self.knockback(f64::from(0.4f32), dx, dz);
         }
         ai::after_hurt(self, &source);
+        brute::after_damage(self, &source);
         if self.health <= 0.0 {
             self.health = 0.0;
         }

@@ -449,6 +449,8 @@ impl Game<'_> {
         // content mods' thrown types.
         let thrown = horizon_client::projectiles::thrown_types().iter();
         summonable.extend(thrown.map(|t| t.id.to_owned()));
+        // The Horizon boss, summoned like an entity (game/brute.rs).
+        summonable.push("minecraft:mutant_brute".into());
         summonable.sort();
         summonable.dedup();
         reg.summonable = summonable;

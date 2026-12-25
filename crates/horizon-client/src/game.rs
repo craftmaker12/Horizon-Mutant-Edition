@@ -75,6 +75,7 @@ mod books;
 mod bossbars;
 mod breezes;
 mod brush;
+mod brute;
 mod bundles;
 mod campfire;
 mod campfire_douse;
@@ -11389,6 +11390,7 @@ impl Game<'_> {
             Some(f) => self.attack_source(f),
             None => horizon_client::mobs::Damage::of(horizon_client::mobs::DamageKind::Generic),
         };
+        self.mobs[index].extra.brute.critical = crit;
         let landed = self.hurt_by_player(index, amount, source);
         if landed && old_health > 0.0 && !self.mobs[index].alive() {
             self.native_kill_event(index);

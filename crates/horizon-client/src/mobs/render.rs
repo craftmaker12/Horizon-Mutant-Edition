@@ -1664,6 +1664,14 @@ fn render_visible(
     out: &mut Vec<Vertex>,
 ) {
     let overlay = u32::from(red_overlay(m));
+    if super::brute::is_brute(m) {
+        if body_visible
+            && let Some(uv) = atlas("block/white_concrete").or_else(|| atlas(&m.kind.texture))
+        {
+            super::brute::draw(m, alpha, base, uv, light, overlay, out);
+        }
+        return;
+    }
     let s = anim::state(m, alpha);
     let (model_key, texture) = body(m);
     let model = m
