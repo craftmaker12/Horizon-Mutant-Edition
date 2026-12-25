@@ -310,6 +310,7 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
                 if m.age >= m.extra.brute.roar_ready {
                     m.extra.brute.roar_ready = m.age + ROAR_COOLDOWN;
                     sound(m, "entity.warden.roar", 0.8, events);
+                    sound(m, "entity.ender_dragon.growl", 0.5, events);
                     enter(m, BossState::RoarSummon, events);
                 } else if level && distance < 2.8 && m.age >= m.extra.brute.smash_ready {
                     m.extra.brute.smash_ready = m.age + SMASH_COOLDOWN;
@@ -353,6 +354,7 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
             None if elapsed > 2 && m.on_ground => {
                 m.extra.brute.landed = Some(m.age);
                 sound(m, "entity.generic.explode", 0.7, events);
+                sound(m, "entity.lightning_bolt.thunder", 0.5, events);
                 for radius in [2.0, 4.0, 6.0] {
                     ring(m, radius, events);
                 }

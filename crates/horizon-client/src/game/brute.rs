@@ -2,12 +2,17 @@
 //! minions and what its blows do to every player.
 use super::{Dim, Game};
 use horizon_client::items::ItemStack;
+use horizon_client::mobs::Damage;
 use horizon_client::mobs::brute::is_brute;
 use horizon_client::text::Text;
 use horizon_core::geometry::Vec3;
 use horizon_core::random::RandomSource;
 
 const TRACKER_RANGE: f64 = 256.0;
+const BAR_RANGE: f64 = 24.0;
+const SLAM_RADIUS: f64 = 6.0;
+const SLAM_DAMAGE: f32 = 8.0;
+const SLAM_LIFT: f64 = 0.85;
 
 /// The eight-point compass direction of an offset; north is -z.
 fn compass(dx: f64, dz: f64) -> &'static str {
@@ -137,6 +142,84 @@ impl Game<'_> {
         );
         self.swing_arm();
         true
+    }
+
+    /// Right-click with the Hulk Hammer: hostile mobs nearby are hurt and
+    /// thrown upwards, then the hammer cools down.
+    pub(super) fn use_hulk_hammer(&mut self, stack: &ItemStack) -> bool {
+        let Some(from) = self.player.as_ref().map(|p| p.position) else {
+            return false;
+        };
+        if self.spectator() {
+            return false;
+        }
+        self.apply_use_cooldown(stack);
+        self.swing_arm();
+        self.stats.add("used", &stack.item, 1);
+        let at = [from.x, from.y, from.z];
+        // A client only predicts the swing and cooldown.
+        if self.remote.is_some() {
+            return true;
+        }
+        let targets: Vec<u32> = self
+            .mobs
+            .iter()
+            .filter(|m| m.alive() && m.hostile())
+            .filter(|m| m.position.distance_squared(from) <= SLAM_RADIUS * SLAM_RADIUS)
+            .map(|m| m.id)
+            .collect();
+        for id in targets {
+            if let Some(m) = self.mobs.iter_mut().find(|m| m.id == id) {
+                m.ai.last_hurt_by_player = 100;
+                self.last_hurt_by_player.insert(id, self.lan_acting);
+            }
+            self.mob_hits_mob(id, SLAM_DAMAGE, Damage::player(at));
+            if let Some(m) = self.mobs.iter_mut().find(|m| m.id == id) {
+                m.velocity.y += SLAM_LIFT;
+                m.on_ground = false;
+            }
+        }
+        self.audio
+            .play("minecraft:entity.generic.explode", Some(at), 1.0, 0.6);
+        self.death_poof(at, SLAM_RADIUS / 2.0, 0.5);
+        true
+    }
+
+    /// What a brute leaves when it dies for good, beside its zombie loot.
+    pub(super) fn brute_loot(&mut self, pos: [f64; 3], xp_taken: bool) {
+        if !self.ui.rules.bool("mob_drops") {
+            return;
+        }
+        let flesh = 4 + self.world.random.next_int_bound(5).unwrap_or(0) as u32;
+        let mut stacks = vec![ItemStack::new("minecraft:rotten_flesh", flesh as _)];
+        if self.items().get("mutant:hulk_hammer").is_some() {
+            stacks.push(ItemStack::new("mutant:hulk_hammer", 1));
+        }
+        for stack in stacks {
+            self.spawn_item(stack, pos, super::dispenser::new_item_motion(), 10);
+        }
+        if !xp_taken {
+            self.spawn_orbs(pos, 100);
+        }
+    }
+
+    /// The nearest brute's health bar for a survival player at `at`.
+    pub(super) fn brute_boss_bar(&self, at: [f64; 3]) -> Option<(u32, f32)> {
+        let from = Vec3::new(at[0], at[1], at[2]);
+        let survival = self
+            .level_players()
+            .iter()
+            .any(|p| !p.creative && !p.spectator && p.position.distance_squared(from) < 1.0);
+        if !survival {
+            return None;
+        }
+        self.mobs
+            .iter()
+            .filter(|m| is_brute(m) && m.alive() && !m.removed)
+            .map(|m| (m.position.distance_squared(from), m))
+            .filter(|(d, _)| *d <= BAR_RANGE * BAR_RANGE)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, m)| (m.id, (m.health / m.attrs.max_health).clamp(0.0, 1.0)))
     }
 
     /// One brute on the night of every fifth day, 24 to 48 blocks from a player.

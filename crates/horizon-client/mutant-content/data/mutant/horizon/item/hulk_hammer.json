@@ -1,0 +1,31 @@
+{
+  "template": "minecraft:paper",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:item_model": "mutant:hulk_hammer",
+    "minecraft:item_name": {
+      "translate": "item.mutant.hulk_hammer"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:attack_damage",
+        "id": "minecraft:base_attack_damage",
+        "amount": 13.0,
+        "operation": "add_value",
+        "slot": "mainhand"
+      },
+      {
+        "type": "minecraft:attack_speed",
+        "id": "minecraft:base_attack_speed",
+        "amount": -3.1,
+        "operation": "add_value",
+        "slot": "mainhand"
+      }
+    ],
+    "minecraft:use_cooldown": {
+      "seconds": 4.0,
+      "cooldown_group": "mutant:hulk_hammer"
+    }
+  },
+  "rarity": "epic"
+}

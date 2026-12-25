@@ -1295,6 +1295,9 @@ impl Game<'_> {
         }
         self.drop_death_loot(&mut dying, player, by_player, killer_entity, consumed, pos);
         self.create_wither_rose(m);
+        if horizon_client::mobs::brute::is_brute(m) {
+            self.brute_loot(pos, consumed);
+        }
         if m.species() == Species::CopperGolem {
             // CopperGolem.dropEquipment: the preserved equipment too.
             self.golem_drop_equipment(&mut dying);
@@ -1575,7 +1578,7 @@ impl Game<'_> {
         }
     }
     /// Melee or ranged damage to another mob; whether the hit landed.
-    fn mob_hits_mob(&mut self, target: u32, amount: f32, source: Damage) -> bool {
+    pub(super) fn mob_hits_mob(&mut self, target: u32, amount: f32, source: Damage) -> bool {
         let mut killed = false;
         let mut hurt = false;
         let mut infested = false;
@@ -5724,6 +5727,7 @@ impl Game<'_> {
             }
             "mutant:mutant_brute_spawn_egg" => return Ok(self.use_brute_egg(stack)),
             "mutant:mutant_tracker" => return Ok(self.use_mutant_tracker()),
+            "mutant:hulk_hammer" => return Ok(self.use_hulk_hammer(stack)),
             _ if item.ends_with("_spawn_egg") => return self.use_spawn_egg(stack),
             _ => match horizon_client::projectiles::thrown_by_item(item) {
                 Some(t) => ProjectileKind::Thrown(t),

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DFD",
+    "FEF",
+    "DFD"
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "F": "minecraft:rotten_flesh",
+    "E": "minecraft:egg"
+  },
+  "result": {
+    "id": "mutant:mutant_brute_spawn_egg"
+  }
+}

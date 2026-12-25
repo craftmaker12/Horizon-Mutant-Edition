@@ -548,6 +548,22 @@ impl Game<'_> {
             }
         }
         if viewer.here
+            && viewer.alive
+            && let Some((id, progress)) = self.brute_boss_bar(viewer.at)
+        {
+            out.push(Offer {
+                id: super::lan::entity_uuid(id),
+                name: Tag::String(horizon_client::mobs::brute::NAME.into()),
+                progress,
+                color: 3,
+                overlay: 0,
+                darken: false,
+                music: false,
+                fog: false,
+                scope: Scope::Level(self.dim),
+            });
+        }
+        if viewer.here
             && let Some((id, name, progress)) = self.raid_boss_at(viewer.at, viewer.alive)
         {
             out.push(Offer {
