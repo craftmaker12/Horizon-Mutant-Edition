@@ -43,7 +43,6 @@ public final class HorizonActivity extends android.app.NativeActivity {
         applyPerformanceMode(true);
         applyGameState(true);
         registerPlatformListeners();
-        askStorageAccess();
         pushDisplayRotation();
         notifyInputDevicesChanged();
         applyHighRefreshRate(this, preferredRefreshHz);
@@ -175,61 +174,8 @@ public final class HorizonActivity extends android.app.NativeActivity {
                 });
     }
 
-    private static final int REQUEST_STORAGE = 4;
-    private boolean startedWithStorage;
-
-    private boolean hasStorageAccess() {
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            return android.os.Environment.isExternalStorageManager();
-        }
-        return checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                == android.content.pm.PackageManager.PERMISSION_GRANTED;
-    }
-
-    /** Offers the HorizonBackup folder; without it the game keeps its private one. */
-    private void askStorageAccess() {
-        startedWithStorage = hasStorageAccess();
-        if (startedWithStorage) {
-            return;
-        }
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("Keep your game data")
-                .setMessage(
-                        "Allow storage access to save game files and worlds in HorizonBackup, "
-                                + "so reinstalling does not delete them or download them again.")
-                .setPositiveButton("Allow", (dialog, which) -> requestStorageAccess())
-                .setNegativeButton("Not now", null)
-                .show();
-    }
-
-    private void requestStorageAccess() {
-        if (android.os.Build.VERSION.SDK_INT < 30) {
-            requestPermissions(
-                    new String[] {android.Manifest.permission.WRITE_EXTERNAL_STORAGE},
-                    REQUEST_STORAGE);
-            return;
-        }
-        try {
-            startActivity(new android.content.Intent(
-                    android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                    android.net.Uri.parse("package:" + getPackageName())));
-        } catch (android.content.ActivityNotFoundException e) {
-            try {
-                startActivity(new android.content.Intent(
-                        android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
-            } catch (android.content.ActivityNotFoundException ignored) {
-            }
-        }
-    }
-
     @Override protected void onResume() {
         super.onResume();
-        // The folder is chosen at startup, so a new grant restarts the game.
-        if (!startedWithStorage && hasStorageAccess()) {
-            startActivity(android.content.Intent.makeRestartActivityTask(getComponentName()));
-            android.os.Process.killProcess(android.os.Process.myPid());
-            return;
-        }
         applyPerformanceMode(true);
         applyGameState(!firstFrameShown);
         pushDisplayRotation();

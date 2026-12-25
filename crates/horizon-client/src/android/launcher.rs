@@ -127,7 +127,8 @@ impl Launcher {
             if horizon_client::official_install::ready(&cleanup_home) {
                 let _ = horizon_client::android_resources::repair_structure_transforms(
                     &cleanup_home.join("engine-data.zip"),
-                    &horizon_client::storage::versions_dir(&cleanup_home)
+                    &cleanup_home
+                        .join(".local/horizon-client")
                         .join(horizon_core::VANILLA_VERSION),
                 );
             }
@@ -392,7 +393,9 @@ impl Launcher {
             events.create_window(Window::default_attributes().with_title("Horizon Android"))?,
         );
         crate::display::prepare(&window)?;
-        let vanilla_dir = horizon_client::storage::versions_dir(&self.home)
+        let vanilla_dir = self
+            .home
+            .join(".local/horizon-client")
             .join(horizon_core::VANILLA_VERSION);
         let atlas_root = if vanilla_dir.join("assets/minecraft/textures/gui").is_dir() {
             vanilla_dir
@@ -569,7 +572,9 @@ impl Launcher {
             }
             horizon_client::android_resources::repair_structure_transforms(
                 &self.home.join("engine-data.zip"),
-                &horizon_client::storage::versions_dir(&self.home)
+                &self
+                    .home
+                    .join(".local/horizon-client")
                     .join(horizon_core::VANILLA_VERSION),
             )?;
             crate::platform::hide();
@@ -662,7 +667,9 @@ impl Launcher {
             self.controller_edges = Default::default();
             self.controller_repeat = None;
             let request = crate::game_launch::LaunchRequest {
-                resources: horizon_client::storage::versions_dir(&self.home)
+                resources: self
+                    .home
+                    .join(".local/horizon-client")
                     .join(horizon_core::VANILLA_VERSION),
                 game_home,
                 session_file: self.prepared_session.take(),
