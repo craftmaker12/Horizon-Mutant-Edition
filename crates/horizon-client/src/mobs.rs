@@ -1227,6 +1227,8 @@ impl MannequinDescription {
 pub enum MobEvent {
     /// A Mutant Brute's blow on every player within `radius`.
     BruteStrike {
+        /// The brute, named in the death message.
+        mob: u32,
         at: [f64; 3],
         radius: f64,
         damage: f32,

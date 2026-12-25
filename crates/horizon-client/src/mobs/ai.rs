@@ -1469,7 +1469,11 @@ fn push_entities(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
 /// `Mob.aiStep` -> `Mob.burnUndead`: undead burn in daylight. It runs with
 /// or without AI (`NoAI` only skips `serverAiStep`).
 fn burn_undead(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
-    if m.kind.flags.burns_in_day && m.alive() && sun_burn_tick(m, w) {
+    if m.kind.flags.burns_in_day
+        && m.alive()
+        && !super::brute::is_brute(m)
+        && sun_burn_tick(m, w)
+    {
         if m.extra.head.is_some() {
             events.push(MobEvent::SunProtectionWear { mob: m.id });
         } else {

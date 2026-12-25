@@ -952,10 +952,11 @@ impl Game<'_> {
             let shared_teams = base.teams;
             // Each mob keeps its snapshot slot all tick; the first slot of an
             // id answers, as a scan would.
-            let mut index = horizon_client::fast_hash::FxHashMap::<u32, u32>::with_capacity_and_hasher(
-                snapshot.len(),
-                Default::default(),
-            );
+            let mut index =
+                horizon_client::fast_hash::FxHashMap::<u32, u32>::with_capacity_and_hasher(
+                    snapshot.len(),
+                    Default::default(),
+                );
             for (i, s) in snapshot.iter().enumerate() {
                 index.entry(s.id).or_insert(i as u32);
             }
@@ -1043,8 +1044,7 @@ impl Game<'_> {
                     let player = w.player;
                     if moved_host {
                         host_player = player;
-                    } else if moved_single_guest
-                        && let Some((_, view_slot)) = single_guest.as_mut()
+                    } else if moved_single_guest && let Some((_, view_slot)) = single_guest.as_mut()
                     {
                         *view_slot = player;
                     }
@@ -1062,9 +1062,7 @@ impl Game<'_> {
                 let player = w.player;
                 if moved_host {
                     host_player = player;
-                } else if moved_single_guest
-                    && let Some((_, view_slot)) = single_guest.as_mut()
-                {
+                } else if moved_single_guest && let Some((_, view_slot)) = single_guest.as_mut() {
                     *view_slot = player;
                 }
                 // A killed mob's body is removed: its effects that act on
@@ -1846,12 +1844,13 @@ impl Game<'_> {
                 }
                 MobEvent::ElderCurse { at } => self.elder_curse(at),
                 MobEvent::BruteStrike {
+                    mob,
                     at,
                     radius,
                     damage,
                     push,
                     lift,
-                } => self.brute_strike(at, radius, damage, push, lift),
+                } => self.brute_strike(mob, at, radius, damage, push, lift),
                 MobEvent::BruteMinions { at } => self.brute_minions(at),
                 MobEvent::Push { target, velocity } => {
                     let v = Vec3::new(velocity[0], velocity[1], velocity[2]);
@@ -3126,8 +3125,8 @@ impl Game<'_> {
         from: [f64; 3],
         kind: &str,
         cause: Option<u32>,
-    ) {
-        self.hurt_player_from(amount, Some(from), kind, Some(cause));
+    ) -> bool {
+        self.hurt_player_from(amount, Some(from), kind, Some(cause))
     }
     pub(super) fn mob_hits_player(
         &mut self,

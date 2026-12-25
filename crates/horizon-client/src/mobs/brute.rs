@@ -12,8 +12,10 @@ pub const NAME: &str = "Mutant Brute";
 pub const MAX_HEALTH: f32 = 150.0;
 const REVIVE_HEALTH: f32 = 45.0;
 const MAX_REVIVES: u8 = 2;
-/// 3.2 blocks a second.
-const SPEED: f64 = 0.16;
+/// 3.4 blocks a second.
+const SPEED: f64 = 0.17;
+/// Jumps about 1.25 blocks, for ledges the step-up can't take.
+const JUMP: f64 = 0.42;
 /// 24 m/s² at 20 ticks a second.
 const GRAVITY: f64 = 0.06;
 const DETECTION: f64 = 32.0;
@@ -176,6 +178,16 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
         .filter(|p| p.alive && !p.creative)
         .map(|p| p.position)
         .filter(|p| m.distance_sqr(*p) <= DETECTION * DETECTION);
+    // Nobody to fight (creative, spectator, dead or too far): drop the attack
+    // in progress and stand idle.
+    if target.is_none()
+        && !matches!(
+            m.extra.brute.state,
+            BossState::Chasing | BossState::DownedReviving
+        )
+    {
+        enter(m, BossState::Chasing, events);
+    }
     let elapsed = m.age.saturating_sub(m.extra.brute.since);
     let mut velocity = Vec3::new(0.0, m.velocity.y, 0.0);
     match m.extra.brute.state {
@@ -209,6 +221,9 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
                 } else if distance > 1.6 {
                     velocity.x = dx / distance * SPEED;
                     velocity.z = dz / distance * SPEED;
+                    if m.horizontal_collision && m.on_ground {
+                        velocity.y = JUMP;
+                    }
                 }
             }
         }
@@ -216,6 +231,7 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
             if elapsed == SMASH_WINDUP {
                 sound(m, "entity.zombie.attack_iron_door", 0.6, events);
                 events.push(MobEvent::BruteStrike {
+                    mob: m.id,
                     at: feet(m),
                     radius: 2.8,
                     damage: 12.0,
@@ -235,6 +251,7 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
                     ring(m, radius, events);
                 }
                 events.push(MobEvent::BruteStrike {
+                    mob: m.id,
                     at: feet(m),
                     radius: 6.0,
                     damage: 8.0,
@@ -263,6 +280,7 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
                 sound(m, "entity.zombie_villager.cure", 0.7, events);
                 ring(m, 3.0, events);
                 events.push(MobEvent::BruteStrike {
+                    mob: m.id,
                     at: feet(m),
                     radius: 4.0,
                     damage: 0.0,
@@ -350,14 +368,14 @@ fn cuboid(name: &str, pivot: [f32; 3], from: [f32; 3], size: [f32; 3], x_rot: f3
 }
 
 /// The parts with their colours (RGB), posed for this frame.
-fn model(m: &Mob, alpha: f32) -> (Vec<(Part, u32)>, [Part; 2]) {
+fn model(m: &Mob, alpha: f32) -> Vec<(Part, u32)> {
     use std::f32::consts::PI;
     let b = &m.extra.brute;
     let t = m.age.saturating_sub(b.since) as f32 + alpha;
     let swing = m.limb_speed.min(1.0);
     let stride = (m.limb_position * 0.6662).cos() * swing;
     let mut arms = [stride * 0.9, -stride * 0.9];
-    let mut head = 0.25;
+    let mut head = 0.1;
     match b.state {
         BossState::MeleeSmash => {
             let arm = usize::from(b.swings & 1);
@@ -381,92 +399,65 @@ fn model(m: &Mob, alpha: f32) -> (Vec<(Part, u32)>, [Part; 2]) {
         }
         BossState::Chasing | BossState::DownedReviving => {}
     }
-    const SKIN: u32 = 0x5E_7D4A;
-    const DARK: u32 = 0x47_6038;
-    const PANTS: u32 = 0x39_3447;
-    let parts = vec![
-        (
-            cuboid(
-                "torso",
-                [0.0, -1.6, 0.0],
-                [-10.4, -19.2, -6.4],
-                [20.8, 19.2, 12.8],
-                0.12,
-            ),
+    const SKIN: u32 = 0x4E_7A34;
+    const SHIRT: u32 = 0x00_8B8B;
+    const PANTS: u32 = 0x3B_2E7E;
+    const EYES: u32 = 0x11_1111;
+    // About 12 degrees forward.
+    const LEAN: f32 = 0.21;
+    let mut parts = Vec::new();
+    let mut add = |pivot, from, size, x_rot, rgb| {
+        parts.push((cuboid("brute", pivot, from, size, x_rot), rgb));
+    };
+    // The torso, 1.5 x 1.25 x 0.95 blocks, and the skin showing through it.
+    let chest = [0.0, 1.0, 0.0];
+    add(chest, [-12.0, -20.0, -7.6], [24.0, 20.0, 15.2], LEAN, SHIRT);
+    for (from, size) in [
+        // Shoulders.
+        ([-12.2, -20.2, -7.8], [7.0, 5.0, 15.6]),
+        ([7.2, -20.2, -7.8], [5.0, 3.0, 15.6]),
+        // Tears in the front and back.
+        ([1.0, -10.0, -7.75], [6.0, 5.0, 0.2]),
+        ([4.0, -5.0, -7.75], [3.0, 3.0, 0.2]),
+        ([-9.0, -6.0, -7.75], [4.0, 6.0, 0.2]),
+        ([-3.0, -15.0, 7.55], [8.0, 7.0, 0.2]),
+    ] {
+        add(chest, from, size, LEAN, SKIN);
+    }
+    add(
+        [0.0, 1.0, 0.0],
+        [-8.0, -1.0, -5.0],
+        [16.0, 7.0, 10.0],
+        0.0,
+        PANTS,
+    );
+    // Stocky legs: torn purple trousers over bare shins.
+    for (x, rot) in [(-4.4, stride * 1.1), (4.4, -stride * 1.1)] {
+        let hip = [x, 6.0, 0.0];
+        add(hip, [-4.0, 0.0, -4.0], [8.0, 12.0, 8.0], rot, PANTS);
+        add(hip, [-3.8, 12.0, -3.8], [7.6, 6.0, 7.6], rot, SKIN);
+        add(hip, [-4.0, 12.0, -4.0], [3.0, 3.0, 8.0], rot, PANTS);
+    }
+    // Extra-long arms, 0.46 x 1.75 x 0.46 blocks, with teal cuffs.
+    for (x, rot) in [(-15.7, arms[0]), (15.7, arms[1])] {
+        let shoulder = [x, -14.0, -4.0];
+        add(
+            shoulder,
+            [-3.68, -3.0, -3.68],
+            [7.36, 28.0, 7.36],
+            rot,
             SKIN,
-        ),
-        (
-            cuboid(
-                "waist",
-                [0.0, -1.6, 0.0],
-                [-7.2, 0.0, -4.8],
-                [14.4, 8.0, 9.6],
-                0.0,
-            ),
-            PANTS,
-        ),
-        (
-            cuboid(
-                "right_leg",
-                [-4.0, 6.4, 0.0],
-                [-3.6, 0.0, -3.6],
-                [7.2, 17.6, 7.2],
-                stride * 1.1,
-            ),
-            PANTS,
-        ),
-        (
-            cuboid(
-                "left_leg",
-                [4.0, 6.4, 0.0],
-                [-3.6, 0.0, -3.6],
-                [7.2, 17.6, 7.2],
-                -stride * 1.1,
-            ),
-            PANTS,
-        ),
-        (
-            cuboid(
-                "right_arm",
-                [-14.6, -17.0, -1.0],
-                [-4.2, -3.0, -4.2],
-                [8.4, 28.0, 8.4],
-                arms[0],
-            ),
-            DARK,
-        ),
-        (
-            cuboid(
-                "left_arm",
-                [14.0, -17.0, -1.0],
-                [-3.6, -2.0, -3.6],
-                [7.2, 25.6, 7.2],
-                arms[1],
-            ),
-            SKIN,
-        ),
-        (
-            cuboid(
-                "head",
-                [0.0, -19.0, -6.0],
-                [-5.2, -8.0, -7.0],
-                [10.4, 10.4, 10.4],
-                head,
-            ),
-            DARK,
-        ),
-    ];
-    // Eyes turn with the head: the same pivot, just in front of its face.
-    let eyes = [-3.4, 1.4].map(|x| {
-        cuboid(
-            "eye",
-            [0.0, -19.0, -6.0],
-            [x, -4.5, -7.1],
-            [2.0, 1.4, 0.1],
-            head,
-        )
-    });
-    (parts, eyes)
+        );
+        add(shoulder, [-4.0, -3.2, -4.0], [8.0, 9.0, 8.0], rot, SHIRT);
+        add(shoulder, [-4.0, 5.8, -4.0], [8.0, 2.0, 4.0], rot, SHIRT);
+    }
+    // The head, low and forward between the shoulders, with hollow eyes.
+    let neck = [0.0, -16.0, -9.0];
+    add(neck, [-5.2, -6.0, -7.5], [10.4, 9.6, 10.4], head, SKIN);
+    for x in [-3.6, 1.2] {
+        add(neck, [x, -2.6, -7.65], [2.4, 2.0, 0.2], head, EYES);
+    }
+    parts
 }
 
 /// Draws the brute in place of the zombie's model, untextured but tinted.
@@ -488,17 +479,8 @@ pub fn draw(
         base
     };
     let poses = Poses::default();
-    let (parts, eyes) = model(m, alpha);
-    for (part, rgb) in &parts {
+    for (part, rgb) in &model(m, alpha) {
         let color = super::render::abgr(*rgb);
         super::render::draw(part, base, &poses, uv, color, light, overlay, out);
-    }
-    let start = out.len();
-    for eye in &eyes {
-        let color = super::render::abgr(0xFF_1A1A);
-        super::render::draw(eye, base, &poses, uv, color, 240 | 240 << 8, 0, out);
-    }
-    for vertex in &mut out[start..] {
-        vertex.normal = [0; 4];
     }
 }

@@ -27,6 +27,7 @@ impl Game<'_> {
     /// Hurts and throws the host's player and every guest within `radius`.
     pub(super) fn brute_strike(
         &mut self,
+        mob: u32,
         at: [f64; 3],
         radius: f64,
         damage: f32,
@@ -43,7 +44,9 @@ impl Game<'_> {
                 return;
             }
             let (dx, dz) = (from.x - p.position.x, from.z - p.position.z);
-            if damage > 0.0 && !g.mob_hits_player(damage, at, "minecraft:mob_attack") {
+            if damage > 0.0
+                && !g.mob_hits_player_caused(damage, at, "minecraft:mob_attack", Some(mob))
+            {
                 return;
             }
             if push > 0.0 {
