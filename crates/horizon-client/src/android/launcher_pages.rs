@@ -7043,7 +7043,7 @@ impl Launcher {
         if action.is_some() && horizon_client::official_install::ready(&self.home) {
             let audio = self.audio.get_or_insert_with(|| {
                 let mut audio = horizon_client::audio::Audio::new(
-                    &self.home.join(".local/horizon-client/26.3"),
+                    &horizon_client::storage::versions_dir(&self.home).join("26.3"),
                 );
                 let settings = horizon_client::settings::Settings::load(
                     &self
@@ -8064,7 +8064,7 @@ impl Launcher {
                 std::fs::create_dir_all(if profile == 0 {
                     self.home.clone()
                 } else {
-                    self.home
+                    horizon_client::storage::game_root(&self.home)
                         .join("profiles")
                         .join(format!("profile-{profile}"))
                 })?;

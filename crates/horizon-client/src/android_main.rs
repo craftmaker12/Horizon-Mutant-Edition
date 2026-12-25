@@ -273,6 +273,9 @@ fn android_main(app: AndroidApp) {
             log::error!("Cannot unpack engine data: {error}");
         }
     }
+    if let Err(error) = horizon_client::storage::migrate(&home) {
+        log::warn!("Could not move game data to HorizonBackup: {error}");
+    }
     let mut launcher = launcher::Launcher::new(home.clone());
     let result = android_event_loop()
         .map_err(|e| -> Box<dyn std::error::Error> { e.into() })

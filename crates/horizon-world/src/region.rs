@@ -520,7 +520,13 @@ impl RegionWriter {
         }
         self.file.sync_all()?;
         // Hard-link publication fails atomically if another writer won the name.
-        fs::hard_link(&self.temporary, &self.destination)?;
+        if let Err(error) = fs::hard_link(&self.temporary, &self.destination) {
+            // Android's shared storage has no hard links.
+            if error.kind() == io::ErrorKind::AlreadyExists || self.destination.exists() {
+                return Err(error);
+            }
+            fs::rename(&self.temporary, &self.destination)?;
+        }
         self.committed = true;
         Ok(())
     }

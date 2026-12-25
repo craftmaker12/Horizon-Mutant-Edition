@@ -389,7 +389,7 @@ pub(super) fn content_root(
             }
         }
     }
-    match mod_content::resource_root(root, &mods, &here.join(".horizon-cache")) {
+    match mod_content::resource_root(root, &mods, &horizon_client::storage::link_cache(&here)) {
         Ok(out) => {
             if announce {
                 horizon_protocol::mod_list::set_local(announced);

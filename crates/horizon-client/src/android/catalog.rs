@@ -249,6 +249,7 @@ impl Config {
         std::fs::rename(part, home.join("android-launcher.json")).map_err(|e| e.to_string())
     }
     pub fn profile_home(&self, home: &Path) -> PathBuf {
+        let home = &horizon_client::storage::game_root(home);
         if self.profile == 0 {
             home.into()
         } else {

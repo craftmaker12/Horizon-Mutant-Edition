@@ -85,8 +85,9 @@ fn resolve(home: &Path, id: &str) -> io::Result<Document> {
         if format!("p{profile}") != first {
             return Err(invalid());
         }
+        let home = horizon_client::storage::game_root(home);
         let root = if profile == 0 {
-            home.to_owned()
+            home
         } else {
             home.join("profiles").join(format!("profile-{profile}"))
         };
@@ -119,6 +120,7 @@ fn resolve(home: &Path, id: &str) -> io::Result<Document> {
         path.push(name);
     }
     // Reject every symlink, including a replaced profile or allowlisted root.
+    let home = anchor(home, &path);
     let relative = path.strip_prefix(home).map_err(|_| invalid())?;
     let mut checked = home.to_owned();
     for part in relative.components() {
@@ -426,13 +428,17 @@ fn rename_new(source: &Path, target: &Path) -> io::Result<()> {
     {
         // Android SELinux disallows hard links. renameat2 preserves no-overwrite
         // semantics even if the installer creates the target concurrently.
-        rustix::fs::renameat_with(
+        match rustix::fs::renameat_with(
             rustix::fs::CWD,
             source,
             rustix::fs::CWD,
             target,
             rustix::fs::RenameFlags::NOREPLACE,
-        )?;
+        ) {
+            // Shared storage does not take the flag.
+            Err(rustix::io::Errno::INVAL) if !target.exists() => fs::rename(source, target)?,
+            result => result?,
+        }
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -674,7 +680,15 @@ pub fn validate_entry_name(name: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The root a path is checked from: HorizonBackup for data kept there.
+fn anchor<'a>(home: &'a Path, target: &Path) -> &'a Path {
+    horizon_client::storage::shared()
+        .filter(|shared| target.starts_with(shared))
+        .unwrap_or(home)
+}
+
 fn verify_no_symlinks(home: &Path, target: &Path) -> Result<(), String> {
+    let home = anchor(home, target);
     let rel = target
         .strip_prefix(home)
         .map_err(|_| "Path escapes the Horizon home directory.".to_owned())?;

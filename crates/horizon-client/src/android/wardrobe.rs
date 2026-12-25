@@ -56,8 +56,7 @@ impl Wardrobe {
         let note = loaded.as_ref().err().cloned().unwrap_or_default();
         let mut value = Self {
             root,
-            default_skin: home
-                .join(".local/horizon-client")
+            default_skin: horizon_client::storage::versions_dir(&home)
                 .join(horizon_core::VANILLA_VERSION)
                 .join("assets/minecraft/textures/entity/player/wide/steve.png"),
             library: loaded.unwrap_or_default(),

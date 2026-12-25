@@ -45,7 +45,7 @@ impl Bundle {
 }
 
 pub fn ready(home: &Path) -> bool {
-    home.join(".local/horizon-client")
+    crate::storage::versions_dir(home)
         .join(horizon_core::VANILLA_VERSION)
         .join("horizon-resources.json")
         .is_file()
@@ -53,7 +53,7 @@ pub fn ready(home: &Path) -> bool {
 
 pub fn install(bundle: &Bundle, home: &Path, progress: impl Fn(u64, u64)) -> Result<()> {
     bundle.validate()?;
-    let versions = home.join(".local/horizon-client");
+    let versions = crate::storage::versions_dir(home);
     fs::create_dir_all(&versions)?;
     let download = versions.join("download.partial");
     let staging = versions.join("install.partial");

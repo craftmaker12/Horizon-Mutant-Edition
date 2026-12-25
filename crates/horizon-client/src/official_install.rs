@@ -37,8 +37,7 @@ fn download_cache(home: &Path) -> PathBuf {
 /// Earlier Android packages installed textures only. An audio-capable APK must
 /// upgrade those resources before entering the game, not silently stay mute.
 pub fn ready(home: &Path) -> bool {
-    let root = home
-        .join(".local/horizon-client")
+    let root = crate::storage::versions_dir(home)
         .join(horizon_core::VANILLA_VERSION);
     crate::resource_install::ready(home)
         && root.join("android-downloads-v2.json").is_file()
@@ -437,7 +436,7 @@ pub fn install_with_progress(home: &Path, progress: impl Fn(InstallProgress) + S
     if let Some(error) = error.into_inner().unwrap() {
         return Err(error.into());
     }
-    let versions = home.join(".local/horizon-client");
+    let versions = crate::storage::versions_dir(home);
     fs::create_dir_all(&versions)?;
     let stage = versions.join("official.partial");
     if stage.exists() {
