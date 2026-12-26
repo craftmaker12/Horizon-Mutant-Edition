@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:paper",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:item_model": "mutant:ancient_scepter",
+    "minecraft:item_name": {
+      "translate": "item.mutant.ancient_scepter"
+    }
+  },
+  "rarity": "epic"
+}

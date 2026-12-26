@@ -1,5 +1,8 @@
-# Builds installable test APKs for the Mutant Brute branch, signed with a
-# throwaway key made on the runner (no repository secrets needed).
+# Builds the arm64 test APK for the Mutant Brute branch. With the repository
+# secrets MUTANT_KEYSTORE_BASE64 and MUTANT_KEYSTORE_PASSWORD (PKCS12, alias
+# `mutant`) every build has the same certificate and a higher versionCode, so
+# Android installs it as an update. Without them a throwaway key is made and the
+# APK cannot update an installed one.
 name: Mutant Brute test APK
 
 on:
@@ -17,11 +20,9 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        abi: [arm64-v8a, armeabi-v7a]
     env:
+      ABI: arm64-v8a
+      NDK_VERSION: 28.2.13676358
       CARGO_BUILD_JOBS: '2'
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_TARGET_DIR: ${{ github.workspace }}/.local/ci-target
@@ -37,44 +38,75 @@ jobs:
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: '8.14'
-      - name: Make a throwaway signing key
+          cache-disabled: true
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('packaging/android/**/*.gradle') }}
+          restore-keys: gradle-${{ runner.os }}-
+      - name: Cache Android NDK
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/ndk/28.2.13676358
+          key: ndk-${{ runner.os }}-28.2.13676358
+      - name: Cache Rust toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.rustup/toolchains
+            ~/.rustup/update-hashes
+          key: rustup-${{ runner.os }}-arm64-${{ hashFiles('rust-toolchain.toml') }}
+      - name: Set up the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MUTANT_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.MUTANT_KEYSTORE_PASSWORD }}
         run: |
           mkdir -p .local/android
-          keytool -genkeypair -keystore "$PWD/.local/android/ci.keystore" -storepass android -keypass android \
-            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=Mutant Brute test'
+          key="$PWD/.local/android/ci.keystore"
+          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" ]]; then
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$key"
+            password=$KEYSTORE_PASSWORD
+            alias=mutant
+            keytool -list -keystore "$key" -storepass "$password" -alias "$alias" > /dev/null
+            echo 'Signed with the permanent key: this APK updates earlier ones signed with it.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            password=android
+            alias=androiddebugkey
+            keytool -genkeypair -keystore "$key" -storepass "$password" -keypass "$password" \
+              -alias "$alias" -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=Mutant Brute test'
+            echo '::warning::Signing secrets are missing: throwaway key, this APK cannot update an installed one.'
+          fi
           {
-            echo "HORIZON_ANDROID_KEYSTORE=$PWD/.local/android/ci.keystore"
-            echo 'HORIZON_ANDROID_KEYSTORE_PASSWORD=android'
-            echo 'HORIZON_ANDROID_KEY_ALIAS=androiddebugkey'
-            echo 'HORIZON_ANDROID_KEY_PASSWORD=android'
+            echo "HORIZON_ANDROID_KEYSTORE=$key"
+            echo "HORIZON_ANDROID_KEYSTORE_PASSWORD=$password"
+            echo "HORIZON_ANDROID_KEY_ALIAS=$alias"
+            echo "HORIZON_ANDROID_KEY_PASSWORD=$password"
           } >> "$GITHUB_ENV"
       - name: Install Android toolchain
-        env:
-          ABI: ${{ matrix.abi }}
         run: |
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           if [[ ! -x "$sdkmanager" ]]; then
             sdkmanager=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -n 1)
           fi
           test -x "$sdkmanager"
-          "$sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358'
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-35' 'build-tools;35.0.0'
+          if [[ ! -x "$ANDROID_HOME/ndk/$NDK_VERSION/ndk-build" ]]; then
+            "$sdkmanager" --sdk_root="$ANDROID_HOME" "ndk;$NDK_VERSION"
+          fi
           rustup show
-          case "$ABI" in
-            arm64-v8a) target=aarch64-linux-android ;;
-            armeabi-v7a) target=armv7-linux-androideabi ;;
-            x86) target=i686-linux-android ;;
-            x86_64) target=x86_64-linux-android ;;
-          esac
-          rustup target add "$target"
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+          rustup target add aarch64-linux-android
+      - uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             .local/ci-target
-          key: android-dev-${{ runner.os }}-${{ matrix.abi }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'packaging/android/build.gradle') }}-${{ github.sha }}
+          key: android-dev-${{ runner.os }}-arm64-v8a-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'packaging/android/build.gradle') }}-${{ github.sha }}
           restore-keys: |
-            android-dev-${{ runner.os }}-${{ matrix.abi }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'packaging/android/build.gradle') }}-
+            android-dev-${{ runner.os }}-arm64-v8a-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'packaging/android/build.gradle') }}-
       - name: Check public source and packaging boundaries
         run: |
           python3 tools/check_public_tree.py
@@ -82,8 +114,6 @@ jobs:
       - name: Prepare private engine inputs from official downloads
         run: python3 tools/android_prepare.py --java-home "$JAVA_HOME"
       - name: Build optimized public dev APK
-        env:
-          ABI: ${{ matrix.abi }}
         run: |
           python3 tools/android_build.py --abi "$ABI" --public --profile release \
             --sdk "$ANDROID_HOME" --java-home "${JAVA_HOME_17_X64:-$JAVA_HOME}" --gradle "$(command -v gradle)" \
@@ -91,8 +121,6 @@ jobs:
             --dev-build "${GITHUB_RUN_NUMBER}.${GITHUB_SHA:0:12}" \
             --dev-version-code "$((1000 + GITHUB_RUN_NUMBER))"
       - name: Collect only audited APK and public metadata
-        env:
-          ABI: ${{ matrix.abi }}
         run: |
           python3 - <<'PY'
           import hashlib, json, os, shutil
@@ -116,7 +144,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: mutant-brute-${{ github.run_number }}-${{ matrix.abi }}
+          name: mutant-brute-${{ github.run_number }}-arm64-v8a
           path: dist/
           if-no-files-found: error
           retention-days: 14

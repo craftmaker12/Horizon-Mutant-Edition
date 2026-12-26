@@ -608,11 +608,15 @@ pub fn tick(
         super::mutant::ensure(m);
         if m.alive() {
             super::mutant::ai_step(m, w, events);
+        } else {
+            corpse_step(m, w, events);
         }
     } else if super::brute::is_brute(m) {
         super::brute::ensure(m);
         if m.alive() {
             super::brute::ai_step(m, w, events);
+        } else {
+            corpse_step(m, w, events);
         }
     } else {
         ai_step(m, w, level_random, events);
@@ -657,6 +661,14 @@ pub fn tick(
     aquatic::school_tick(m, w, level_random);
     true
 }
+/// A dead mutant only falls until it rests: no ragdoll, no walking.
+fn corpse_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
+    if super::mutant::leaves_corpse(m) {
+        super::mutant::settle_corpse(m);
+        m.travel(w, Vec3::ZERO, events);
+    }
+}
+
 /// `LivingEntity.aiStep` -> `Entity.applyEffectsFromBlocks` for the blocks
 /// that hurt, hold or slide a mob: the cactus (`CactusBlock.entityInside`, 1),
 /// the cobweb (stuck at 0.25, 0.05, 0.25), the sweet berry bush

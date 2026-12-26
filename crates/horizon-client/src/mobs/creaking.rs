@@ -79,6 +79,8 @@ pub fn eyes_glowing(m: &Mob) -> bool {
 pub fn death_limit(m: &Mob) -> i32 {
     if heart_bound(m) && tearing_down(m) {
         TWITCH_TICKS + 1
+    } else if super::mutant::leaves_corpse(m) {
+        super::mutant::CORPSE_TICKS
     } else {
         20
     }

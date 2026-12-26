@@ -1,14 +1,152 @@
-//! The cuboid models of the mutants: vertex-coloured boxes on a plain white
-//! sprite, as the brute's. Measures are model pixels, y down, feet at y 24.
+//! The models of the mutants: jointed skeletons of boxes, each box wearing a
+//! tinted 16x16 pixel-art material (`mutant-content/.../mat_*.png`). Measures
+//! are model pixels, y down, feet at y 24, the face toward -z.
 
 use super::mutant::{Kind, State, pose_time};
-use super::{Mob, Part, Polygon, anim::Poses};
+use super::render::Atlas;
+use super::{Mob, Part, Polygon, anim::Poses, brute};
 use crate::mesher::Vertex;
 
-/// A box from `from` with `size`, turned `x_rot` about its pivot.
-fn cuboid(pivot: [f32; 3], from: [f32; 3], size: [f32; 3], x_rot: f32, z_rot: f32) -> Part {
-    let [x0, y0, z0] = from;
-    let [x1, y1, z1] = [x0 + size[0], y0 + size[1], z0 + size[2]];
+mod bodies;
+mod brute_body;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mat {
+    Skin,
+    Bone,
+    Cloth,
+    Plate,
+    Scale,
+    Void,
+    /// Keeps its colour in the dark.
+    Glow,
+}
+
+impl Mat {
+    const ALL: [Self; 7] = [
+        Self::Skin,
+        Self::Bone,
+        Self::Cloth,
+        Self::Plate,
+        Self::Scale,
+        Self::Void,
+        Self::Glow,
+    ];
+    fn sprite(self) -> &'static str {
+        match self {
+            Self::Skin => "mutant:item/mat_skin",
+            Self::Bone => "mutant:item/mat_bone",
+            Self::Cloth => "mutant:item/mat_cloth",
+            Self::Plate => "mutant:item/mat_plate",
+            Self::Scale => "mutant:item/mat_scale",
+            Self::Void => "mutant:item/mat_void",
+            Self::Glow => "mutant:item/mat_glow",
+        }
+    }
+}
+
+struct Cube {
+    from: [f32; 3],
+    size: [f32; 3],
+    mat: Mat,
+    rgb: u32,
+}
+
+/// A joint: its boxes and the joints hanging from it turn together.
+#[derive(Default)]
+struct Bone {
+    pivot: [f32; 3],
+    /// Radians about x, y and z.
+    rot: [f32; 3],
+    cubes: Vec<Cube>,
+    children: Vec<Bone>,
+}
+
+impl Bone {
+    fn new(pivot: [f32; 3], rot: [f32; 3]) -> Self {
+        Self {
+            pivot,
+            rot,
+            ..Self::default()
+        }
+    }
+    fn at(pivot: [f32; 3]) -> Self {
+        Self::new(pivot, [0.0; 3])
+    }
+    fn cube(&mut self, from: [f32; 3], size: [f32; 3], mat: Mat, rgb: u32) -> &mut Self {
+        self.cubes.push(Cube {
+            from,
+            size,
+            mat,
+            rgb,
+        });
+        self
+    }
+    /// The same box on both sides of the middle.
+    fn pair(&mut self, from: [f32; 3], size: [f32; 3], mat: Mat, rgb: u32) -> &mut Self {
+        self.cube(from, size, mat, rgb);
+        self.cube([-from[0] - size[0], from[1], from[2]], size, mat, rgb)
+    }
+    fn add(&mut self, child: Bone) -> &mut Self {
+        self.children.push(child);
+        self
+    }
+}
+
+/// What a frame's pose is made from. A corpse holds one still pose.
+struct Pose {
+    state: State,
+    /// Ticks into the state.
+    t: f32,
+    age: f32,
+    /// The walk cycle and how much of it shows.
+    phase: f32,
+    swing: f32,
+    dead: bool,
+}
+
+impl Pose {
+    fn of(m: &Mob, state: State, t: f32, alpha: f32) -> Self {
+        if !m.alive() {
+            return Self {
+                state: State::Hunting,
+                t: 0.0,
+                age: 0.0,
+                phase: 0.0,
+                swing: 0.0,
+                dead: true,
+            };
+        }
+        Self {
+            state,
+            t,
+            age: m.age as f32 + alpha,
+            phase: m.limb_position * 0.6662,
+            swing: m.limb_speed.min(1.0),
+            dead: false,
+        }
+    }
+    /// A leg or arm's swing, one side the opposite of the other.
+    fn stride(&self, side: f32) -> f32 {
+        self.phase.cos() * self.swing * side
+    }
+    /// The bend of the knee while its leg comes forward.
+    fn knee(&self, side: f32) -> f32 {
+        (self.phase.sin() * side).max(0.0) * self.swing * 1.1
+    }
+    fn breath(&self) -> f32 {
+        if self.dead {
+            0.0
+        } else {
+            (self.age * 0.08).sin()
+        }
+    }
+}
+
+fn part(cube: &Cube) -> Part {
+    let [x0, y0, z0] = cube.from;
+    let [w, h, d] = cube.size;
+    let [x1, y1, z1] = [x0 + w, y0 + h, z0 + d];
     let c = [
         [x0, y0, z0],
         [x1, y0, z0],
@@ -20,359 +158,149 @@ fn cuboid(pivot: [f32; 3], from: [f32; 3], size: [f32; 3], x_rot: f32, z_rot: f3
         [x0, y1, z1],
     ];
     let faces = [
-        ([5, 4, 0, 1], [0.0, -1.0, 0.0]),
-        ([2, 3, 7, 6], [0.0, 1.0, 0.0]),
-        ([0, 4, 7, 3], [-1.0, 0.0, 0.0]),
-        ([1, 0, 3, 2], [0.0, 0.0, -1.0]),
-        ([5, 1, 2, 6], [1.0, 0.0, 0.0]),
-        ([4, 5, 6, 7], [0.0, 0.0, 1.0]),
+        ([5, 4, 0, 1], [0.0, -1.0, 0.0], [w, d]),
+        ([2, 3, 7, 6], [0.0, 1.0, 0.0], [w, d]),
+        ([0, 4, 7, 3], [-1.0, 0.0, 0.0], [d, h]),
+        ([1, 0, 3, 2], [0.0, 0.0, -1.0], [w, h]),
+        ([5, 1, 2, 6], [1.0, 0.0, 0.0], [d, h]),
+        ([4, 5, 6, 7], [0.0, 0.0, 1.0], [w, h]),
     ];
+    // Neighbouring boxes start at different texels, so they do not repeat.
+    let seed = (x0 * 7.0 + y0 * 13.0 + z0 * 3.0).abs() as u32;
     Part {
         name: "mutant".to_owned(),
-        pose: [
-            pivot[0], pivot[1], pivot[2], x_rot, 0.0, z_rot, 1.0, 1.0, 1.0,
-        ],
+        pose: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0],
         polygons: faces
             .iter()
-            .map(|(corners, normal)| Polygon {
-                normal: *normal,
-                vertices: std::array::from_fn(|k| {
-                    let p: [f32; 3] = c[corners[k]];
-                    [p[0], p[1], p[2], 0.5, 0.5]
-                }),
+            .map(|(corners, normal, [fw, fh])| {
+                // One texel to a model pixel, up to the whole sprite.
+                let su = (fw / 16.0).clamp(1.0 / 16.0, 1.0);
+                let sv = (fh / 16.0).clamp(1.0 / 16.0, 1.0);
+                let ou = (1.0 - su).min((seed % 8) as f32 / 16.0);
+                let ov = (1.0 - sv).min((seed / 8 % 8) as f32 / 16.0);
+                let uv = [[ou + su, ov], [ou, ov], [ou, ov + sv], [ou + su, ov + sv]];
+                Polygon {
+                    normal: *normal,
+                    vertices: std::array::from_fn(|k| {
+                        let p: [f32; 3] = c[corners[k]];
+                        [p[0], p[1], p[2], uv[k][0], uv[k][1]]
+                    }),
+                }
             })
             .collect(),
         children: Vec::new(),
     }
 }
 
-mod classic;
-
-#[derive(Default)]
-struct Boxes(Vec<(Part, u32)>);
-
-impl Boxes {
-    fn add(&mut self, pivot: [f32; 3], from: [f32; 3], size: [f32; 3], x: f32, rgb: u32) {
-        self.0.push((cuboid(pivot, from, size, x, 0.0), rgb));
-    }
-    fn tilted(&mut self, pivot: [f32; 3], from: [f32; 3], size: [f32; 3], z: f32, rgb: u32) {
-        self.0.push((cuboid(pivot, from, size, 0.0, z), rgb));
-    }
+struct Painter<'a> {
+    sprites: [[f32; 4]; 7],
+    poses: Poses,
+    light: u32,
+    overlay: u32,
+    out: &'a mut Vec<Vertex>,
 }
 
-struct Pose {
-    stride: f32,
-    state: State,
-    t: f32,
-}
-
-/// Armoured bones, a horned skull and a great bow.
-fn skeleton(p: &Pose) -> Boxes {
-    const BONE: u32 = 0xC9_C4AE;
-    const SHADE: u32 = 0x8E_8A78;
-    const IRON: u32 = 0x3D_424A;
-    const EYES: u32 = 0xFF_6A1A;
-    const WOOD: u32 = 0x4A_3320;
-    const STRING: u32 = 0xD8_D8D8;
-    let mut b = Boxes::default();
-    let (mut arms, mut spread) = ([p.stride * 0.8, -p.stride * 0.8], 0.0);
-    match p.state {
-        State::Volley => arms = [-1.55, -1.45],
-        State::Slam => {
-            // The ribs open on the wind-up and snap shut.
-            spread = if p.t < 16.0 { p.t / 16.0 * 4.0 } else { 0.0 };
-            arms = [-1.0, -1.0];
-        }
-        State::Backleap => arms = [-2.2, -2.2],
-        _ => {}
-    }
-    for (x, rot) in [(-5.0, p.stride), (5.0, -p.stride)] {
-        let hip = [x, 0.0, 0.0];
-        b.add(hip, [-2.0, 0.0, -2.0], [4.0, 24.0, 4.0], rot, BONE);
-        b.add(hip, [-2.6, 9.0, -2.6], [5.2, 4.0, 5.2], rot, SHADE);
-        b.add(hip, [-3.0, 16.0, -3.0], [6.0, 6.0, 6.0], rot, IRON);
-    }
-    b.add(
-        [0.0, 0.0, 0.0],
-        [-8.0, -3.0, -3.0],
-        [16.0, 4.0, 6.0],
-        0.0,
-        SHADE,
-    );
-    b.add(
-        [0.0, 0.0, 0.0],
-        [-2.0, -24.0, 0.0],
-        [4.0, 22.0, 4.0],
-        0.0,
-        SHADE,
-    );
-    for i in 0..4 {
-        let y = -22.0 + i as f32 * 4.5;
-        for side in [-1.0_f32, 1.0] {
-            let x = if side < 0.0 {
-                -11.0 - spread
+impl Painter<'_> {
+    fn bone(&mut self, bone: &Bone, parent: glam::Mat4) {
+        let m = parent
+            * glam::Mat4::from_translation(glam::Vec3::from(bone.pivot) / 16.0)
+            * glam::Mat4::from_quat(glam::Quat::from_euler(
+                glam::EulerRot::ZYX,
+                bone.rot[2],
+                bone.rot[1],
+                bone.rot[0],
+            ));
+        for cube in &bone.cubes {
+            let slot = Mat::ALL.iter().position(|&k| k == cube.mat).unwrap_or(0);
+            let light = if cube.mat == Mat::Glow {
+                240 | 240 << 8
             } else {
-                1.0 + spread
+                self.light
             };
-            b.add([0.0; 3], [x, y, -6.0], [10.0, 2.5, 2.0], 0.0, BONE);
-            let outer = if side < 0.0 {
-                -11.0 - spread
-            } else {
-                9.0 + spread
-            };
-            b.add([0.0; 3], [outer, y, -5.0], [2.0, 2.5, 9.0], 0.0, BONE);
+            super::render::draw(
+                &part(cube),
+                m,
+                &self.poses,
+                self.sprites[slot],
+                super::render::abgr(cube.rgb),
+                light,
+                self.overlay,
+                self.out,
+            );
+        }
+        for child in &bone.children {
+            self.bone(child, m);
         }
     }
-    // Shoulder plates.
-    for x in [-15.0, 7.0] {
-        b.add([0.0; 3], [x, -27.0, -5.0], [8.0, 5.0, 10.0], 0.0, IRON);
-    }
-    for (x, rot) in [(-13.0, arms[0]), (13.0, arms[1])] {
-        let shoulder = [x, -23.0, 0.0];
-        b.add(shoulder, [-2.0, 0.0, -2.0], [4.0, 26.0, 4.0], rot, BONE);
-        b.add(shoulder, [-2.8, 15.0, -2.8], [5.6, 8.0, 5.6], rot, IRON);
-    }
-    // The bow in the left hand.
-    let hand = [-13.0, -23.0, 0.0];
-    b.add(hand, [-1.0, 23.0, -14.0], [2.0, 2.0, 28.0], arms[0], WOOD);
-    b.add(hand, [-1.0, 19.0, -14.0], [2.0, 4.0, 2.0], arms[0], WOOD);
-    b.add(hand, [-1.0, 19.0, 12.0], [2.0, 4.0, 2.0], arms[0], WOOD);
-    b.add(hand, [-0.3, 19.0, -13.0], [0.6, 0.6, 26.0], arms[0], STRING);
-    let neck = [0.0, -26.0, -2.0];
-    b.add(neck, [-6.0, -11.0, -6.0], [12.0, 11.0, 12.0], 0.1, BONE);
-    b.add(neck, [-6.5, -12.0, -6.5], [13.0, 4.0, 13.0], 0.1, IRON);
-    for x in [-4.0, 1.0] {
-        b.add(neck, [x, -6.0, -6.2], [3.0, 3.0, 0.3], 0.1, EYES);
-    }
-    for x in [-9.0, 6.0] {
-        b.add(neck, [x, -13.0, -2.0], [3.0, 6.0, 3.0], 0.1, SHADE);
-    }
-    b
 }
 
-/// A low, four-legged bulk split by glowing veins.
-fn creeper(p: &Pose) -> Boxes {
-    const HIDE: u32 = 0x2F_6B2A;
-    const DARK: u32 = 0x1C_4519;
-    const EYES: u32 = 0x0A_0F0A;
-    let mut b = Boxes::default();
-    // Veins pulse faster in the critical state.
-    let beat = if p.state == State::Critical {
-        (p.t * 0.9).sin()
-    } else {
-        (p.t * 0.2).sin()
-    };
-    let vein = if beat > 0.0 { 0xD6_FF4A } else { 0x7C_C020 };
-    let crouch = match p.state {
-        State::Pounce => (p.t / 20.0).min(1.0) * 5.0,
-        _ => 0.0,
-    };
-    let lift = if p.state == State::Airborne {
-        -0.8
-    } else {
-        0.0
-    };
-    for (x, z, rot) in [
-        (-12.0, -10.0, p.stride),
-        (12.0, -10.0, -p.stride),
-        (-12.0, 11.0, -p.stride),
-        (12.0, 11.0, p.stride),
-    ] {
-        let hip = [x, 6.0 + crouch, z];
-        let h = 18.0 - crouch;
-        b.add(hip, [-5.0, 0.0, -5.0], [10.0, h, 10.0], rot + lift, DARK);
-        b.add(
-            hip,
-            [-5.2, h - 8.0, -5.2],
-            [3.0, 6.0, 10.4],
-            rot + lift,
-            vein,
-        );
-        b.add(
-            hip,
-            [-6.0, h - 2.0, -7.0],
-            [12.0, 2.0, 12.0],
-            rot + lift,
-            HIDE,
-        );
-    }
-    let body = [0.0, crouch, 0.0];
-    b.add(body, [-12.0, -12.0, -12.0], [24.0, 20.0, 26.0], 0.0, HIDE);
-    b.add(body, [-9.0, -17.0, -6.0], [18.0, 6.0, 18.0], 0.0, DARK);
-    for (from, size) in [
-        ([-12.2, -8.0, -6.0], [0.4, 2.0, 14.0]),
-        ([11.8, -4.0, -9.0], [0.4, 2.0, 16.0]),
-        ([-7.0, -12.2, 0.0], [2.0, 0.4, 13.0]),
-        ([4.0, -10.0, 13.8], [2.0, 14.0, 0.4]),
-        ([-8.0, -2.0, 13.8], [12.0, 2.0, 0.4]),
-        ([-3.0, -17.2, -4.0], [2.0, 0.4, 14.0]),
-    ] {
-        b.add(body, from, size, 0.0, vein);
-    }
-    let neck = [0.0, -8.0 + crouch, -12.0];
-    b.add(neck, [-8.0, -10.0, -12.0], [16.0, 14.0, 12.0], 0.1, HIDE);
-    for x in [-6.0, 2.0] {
-        b.add(neck, [x, -7.0, -12.2], [4.0, 4.0, 0.3], 0.1, EYES);
-    }
-    b.add(neck, [-2.0, -3.0, -12.2], [4.0, 6.0, 0.3], 0.1, EYES);
-    b.add(neck, [-4.0, 0.0, -12.2], [2.0, 4.0, 0.3], 0.1, EYES);
-    b.add(neck, [2.0, 0.0, -12.2], [2.0, 4.0, 0.3], 0.1, EYES);
-    b.add(neck, [-8.2, -9.0, -9.0], [0.4, 2.0, 8.0], 0.1, vein);
-    b
-}
-
-/// A tall black frame with four arms.
-fn enderman(p: &Pose) -> Boxes {
-    const VOID: u32 = 0x12_0C18;
-    const EDGE: u32 = 0x2A_1C3A;
-    const GLOW: u32 = 0xC0_40FF;
-    let mut b = Boxes::default();
-    let sway = (p.t * 0.1).sin() * 0.08;
-    // Upper and lower pairs: (x rotation, spread).
-    let (mut upper, mut lower, mut spread) = (p.stride * 0.6, -p.stride * 0.6, 0.25);
-    match p.state {
-        State::Throwing => {
-            upper = if p.t < 24.0 { -3.0 } else { -0.8 };
-            spread = 0.1;
-        }
-        State::Screaming => (upper, lower, spread) = (-0.4, -0.2, 1.3),
-        State::Slam => (upper, lower) = (-2.4 + (p.t / 12.0).min(1.0) * 1.8, -1.2),
-        State::Critical => (upper, lower, spread) = (0.0, 0.0, 1.5 + sway),
-        _ => {}
-    }
-    for (x, rot) in [(-4.0, p.stride), (4.0, -p.stride)] {
-        let hip = [x, -10.0, 0.0];
-        b.add(hip, [-1.5, 0.0, -1.5], [3.0, 34.0, 3.0], rot, VOID);
-        b.add(hip, [-2.0, 16.0, -2.0], [4.0, 3.0, 4.0], rot, EDGE);
-    }
-    b.add([0.0; 3], [-7.0, -28.0, -4.0], [14.0, 19.0, 8.0], 0.0, VOID);
-    b.add([0.0; 3], [-1.0, -26.0, -4.2], [2.0, 12.0, 0.3], 0.0, GLOW);
-    for (side, x) in [(-1.0_f32, -9.0), (1.0, 9.0)] {
-        for (y, rot, out) in [(-27.0, upper, spread), (-17.0, lower, spread * 0.6)] {
-            let shoulder = [x, y, 0.0];
-            let z = -side * out;
-            b.tilted(shoulder, [-1.5, 0.0, -1.5], [3.0, 30.0, 3.0], z, EDGE);
-            // The forearms follow the swing of their pair.
-            b.add(shoulder, [-2.0, 0.0, -2.0], [4.0, 6.0, 4.0], rot, VOID);
-            b.add(shoulder, [-1.0, 6.0, -1.0], [2.0, 16.0, 2.0], rot, VOID);
-        }
-    }
-    let jaw = if p.state == State::Screaming {
-        5.0
-    } else {
-        0.0
-    };
-    let neck = [0.0, -29.0, 0.0];
-    b.add(neck, [-6.0, -10.0, -6.0], [12.0, 9.0, 12.0], 0.0, VOID);
-    b.add(neck, [-6.0, -1.0 + jaw, -6.0], [12.0, 3.0, 12.0], 0.0, EDGE);
-    for x in [-5.0, 1.0] {
-        b.add(neck, [x, -6.0, -6.2], [4.0, 1.6, 0.3], 0.0, GLOW);
-    }
-    b
-}
-
-/// The small creepers; a tamed one wears a blue band.
-fn minion(p: &Pose, tamed: bool) -> Boxes {
-    let hide = if p.state == State::Pounce && (p.t as u32 / 3) % 2 == 0 {
-        0xF2_F2F2
-    } else {
-        0x4C_A83C
-    };
-    let mut b = Boxes::default();
-    for (x, z, rot) in [
-        (-2.0, -2.5, p.stride),
-        (2.0, -2.5, -p.stride),
-        (-2.0, 2.5, -p.stride),
-        (2.0, 2.5, p.stride),
-    ] {
-        b.add(
-            [x, 20.0, z],
-            [-1.5, 0.0, -1.5],
-            [3.0, 4.0, 3.0],
-            rot,
-            0x1C_4519,
-        );
-    }
-    b.add([0.0; 3], [-3.0, 14.0, -2.0], [6.0, 7.0, 4.0], 0.0, hide);
-    b.add([0.0; 3], [-4.0, 8.0, -4.0], [8.0, 7.0, 8.0], 0.0, hide);
-    for x in [-3.0, 1.0] {
-        b.add([0.0; 3], [x, 10.0, -4.2], [2.0, 2.0, 0.3], 0.0, 0x0A_0F0A);
-    }
-    if tamed {
-        b.add(
-            [0.0; 3],
-            [-3.2, 14.0, -2.2],
-            [6.4, 1.5, 4.4],
-            0.0,
-            0x2F_7BD6,
-        );
-    }
-    b
-}
-
-fn boulder(p: &Pose) -> Boxes {
-    let mut b = Boxes::default();
-    let spin = p.t * 0.3;
-    let centre = [0.0, 17.0, 0.0];
-    b.add(
-        centre,
-        [-7.0, -7.0, -7.0],
-        [14.0, 14.0, 14.0],
-        spin,
-        0x6E_6E6E,
-    );
-    b.add(
-        centre,
-        [-7.2, -3.0, -7.2],
-        [5.0, 5.0, 14.4],
-        spin,
-        0x55_5555,
-    );
-    b.add(centre, [1.0, -7.2, -2.0], [6.0, 14.4, 5.0], spin, 0x2A_1C3A);
-    b
-}
-
+/// Draws `m`, a mutant of `kind` or the brute (`None`), in place of its
+/// vanilla model. `plain` is used where a material sprite is missing.
+#[allow(clippy::too_many_arguments)]
 pub fn draw(
     m: &Mob,
-    kind: Kind,
+    kind: Option<Kind>,
     alpha: f32,
-    base: glam::Mat4,
-    uv: [f32; 4],
+    mut base: glam::Mat4,
+    atlas: Atlas,
+    plain: [f32; 4],
     light: u32,
     overlay: u32,
     out: &mut Vec<Vertex>,
 ) {
-    let timed = matches!(kind, Kind::Boulder)
-        || matches!(kind, Kind::Wither | Kind::Warden)
-        || (kind == Kind::Creeper && m.extra.mutant.state == State::Hunting);
-    let pose = Pose {
-        stride: (m.limb_position * 0.6662).cos() * m.limb_speed.min(1.0),
-        state: m.extra.mutant.state,
-        t: if timed { m.age } else { pose_time(m) } as f32 + alpha,
+    let root = match kind {
+        None => {
+            if m.alive() && m.extra.brute.state == brute::BossState::DownedReviving {
+                // Flat on its back, pivoting at the feet.
+                base *= glam::Mat4::from_translation(glam::Vec3::new(0.0, 1.5 - 0.4, 0.0))
+                    * glam::Mat4::from_rotation_x(-std::f32::consts::FRAC_PI_2)
+                    * glam::Mat4::from_translation(glam::Vec3::new(0.0, -1.5, 0.0));
+            }
+            brute_body::brute(m, alpha)
+        }
+        Some(kind) => {
+            let timed = matches!(kind, Kind::Boulder | Kind::Wither | Kind::Warden)
+                || (kind == Kind::Creeper && m.extra.mutant.state == State::Hunting);
+            let t = if timed { m.age } else { pose_time(m) } as f32 + alpha;
+            let pose = Pose::of(m, m.extra.mutant.state, t, alpha);
+            match kind {
+                Kind::Skeleton => bodies::skeleton(&pose),
+                Kind::Creeper => bodies::creeper(&pose),
+                Kind::Enderman | Kind::Shadow => bodies::enderman(&pose),
+                Kind::Minion => bodies::minion(&pose, false),
+                Kind::TamedMinion => bodies::minion(&pose, true),
+                Kind::Boulder => bodies::boulder(&pose),
+                Kind::Warden => bodies::warden(&pose),
+                // The shield shows once it is half dead.
+                Kind::Wither => bodies::wither(
+                    &pose,
+                    !pose.dead && m.health <= m.attrs.max_health * 0.5,
+                ),
+                Kind::SpiderPig => bodies::spider_pig(&pose, false, m.extra.saddled),
+                Kind::TamedSpiderPig => bodies::spider_pig(&pose, true, m.extra.saddled),
+                Kind::Web => bodies::web(&pose),
+            }
+        }
     };
-    let boxes = match kind {
-        Kind::Skeleton => skeleton(&pose),
-        Kind::Creeper => creeper(&pose),
-        Kind::Enderman | Kind::Shadow => enderman(&pose),
-        Kind::Minion => minion(&pose, false),
-        Kind::TamedMinion => minion(&pose, true),
-        Kind::Boulder => boulder(&pose),
-        Kind::Warden => classic::warden(&pose),
-        // The shield shows once it is half dead.
-        Kind::Wither => classic::wither(&pose, m.health <= m.attrs.max_health * 0.5),
-        Kind::SpiderPig => classic::spider_pig(&pose, false, m.extra.saddled),
-        Kind::TamedSpiderPig => classic::spider_pig(&pose, true, m.extra.saddled),
-        Kind::Web => classic::web(&pose),
-    };
-    let poses = Poses::default();
-    for (part, rgb) in &boxes.0 {
-        let color = super::render::abgr(*rgb);
-        // Glowing parts keep their colour in the dark.
-        let light = if classic::GLOW.contains(rgb) {
-            240 | 240 << 8
-        } else {
-            light
-        };
-        super::render::draw(part, base, &poses, uv, color, light, overlay, out);
+    let start = out.len();
+    let feet = base.transform_point3(glam::Vec3::new(0.0, 1.5, 0.0)).y;
+    Painter {
+        sprites: Mat::ALL.map(|k| atlas(k.sprite()).unwrap_or(plain)),
+        poses: Poses::default(),
+        light,
+        overlay,
+        out,
+    }
+    .bone(&root, base);
+    // A corpse, tipped on its side, rests on the ground instead of in it.
+    if !m.alive() {
+        let low = out[start..]
+            .iter()
+            .fold(f32::MAX, |low, v| low.min(v.pos[1]));
+        if low < feet {
+            for v in &mut out[start..] {
+                v.pos[1] += feet - low;
+            }
+        }
     }
 }

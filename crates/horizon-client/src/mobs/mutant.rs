@@ -131,6 +131,11 @@ const MILESTONES: [(i64, Option<Kind>); 4] = [
 /// After the last milestone, one of the four returns this often.
 const RETURN_EVERY: i64 = 5;
 
+/// Whether `night` is one of the milestones.
+pub fn is_milestone_night(night: i64) -> bool {
+    MILESTONES.iter().any(|(from, _)| *from == night)
+}
+
 /// The encounter due on `night`: the first unmet milestone reached, else a
 /// return visit. The second value is the milestone's bit.
 pub fn due(night: i64, met: u8) -> Option<(Option<Kind>, u8)> {
@@ -1096,6 +1101,29 @@ pub fn throw_velocity(from: [f64; 3], target: [f64; 3]) -> [f64; 3] {
         (target[1] - from[1]) / ticks + 0.025 * ticks,
         dz / ticks,
     ]
+}
+
+/// How long a dead mutant lies where it fell: 45 seconds.
+pub const CORPSE_TICKS: i32 = 900;
+
+/// Whether `m` leaves a corpse: the seven mutants, not their lesser spawn.
+pub fn leaves_corpse(m: &Mob) -> bool {
+    super::brute::is_brute(m)
+        || kind_of(m)
+            .is_some_and(|k| k.is_boss() || matches!(k, Kind::SpiderPig | Kind::TamedSpiderPig))
+}
+
+/// A corpse lies still: no walking, and a flyer drops to the ground.
+pub fn settle_corpse(m: &mut Mob) {
+    m.velocity.x = 0.0;
+    m.velocity.z = 0.0;
+    m.limb_speed = 0.0;
+    m.fire_ticks = 0;
+    if m.kind.gravity == 0.0 {
+        let mut own = (*m.kind).clone();
+        own.gravity = GRAVITY;
+        m.kind = Arc::new(own);
+    }
 }
 
 /// Before a blow lands. `false` turns it away.

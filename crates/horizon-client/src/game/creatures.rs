@@ -2,6 +2,7 @@
 //! chunk-generation spawning (`NaturalSpawner`), mob events (attacks,
 //! breeding, conversions, drops), projectiles, player interactions
 //! (feeding, shearing, milking, spawn eggs, throwing) and rendering.
+use super::scepter;
 use super::{Dim, Game, InteractTarget, dispenser, view_vector};
 use horizon_assets::item_model::DisplayContext;
 use horizon_client::mobs::mutant::Kind as MutantKind;
@@ -1075,7 +1076,11 @@ impl Game<'_> {
                 }
                 horizon_client::mobs::take_mob_pushes(&mut events, from, &mut pushes);
                 // LivingEntity.tickDeath: after twenty ticks the body is removed.
-                if !kept && !m.removed && !m.alive() && m.death_time >= 20 {
+                if !kept
+                    && !m.removed
+                    && !m.alive()
+                    && m.death_time >= horizon_client::mobs::creaking::death_limit(m)
+                {
                     let (width, height) = (f64::from(m.width()), f64::from(m.height()));
                     gone.push((m.id, m.position, width, height));
                 }
@@ -5757,6 +5762,7 @@ impl Game<'_> {
             "mutant:endersoul_hand" => return Ok(self.use_mutant_relic(stack, true)),
             "mutant:mutant_tracker" => return Ok(self.use_mutant_tracker()),
             "mutant:hulk_hammer" => return Ok(self.use_hulk_hammer(stack)),
+            scepter::ITEM => return Ok(self.use_scepter()),
             _ if item.ends_with("_spawn_egg") => return self.use_spawn_egg(stack),
             _ => match horizon_client::projectiles::thrown_by_item(item) {
                 Some(t) => ProjectileKind::Thrown(t),

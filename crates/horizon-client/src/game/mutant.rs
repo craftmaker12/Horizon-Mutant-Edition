@@ -528,6 +528,13 @@ impl Game<'_> {
                 self.spawn_item(stack, pos, dispenser::new_item_motion(), 10);
             }
         }
+        if kind == Kind::Wither
+            && self.world.random.next_float() < super::scepter::DROP_CHANCE
+            && self.items().get(super::scepter::ITEM).is_some()
+        {
+            let stack = ItemStack::new(super::scepter::ITEM, 1);
+            self.spawn_item(stack, pos, dispenser::new_item_motion(), 10);
+        }
         if !xp_taken && kind.is_boss() {
             self.spawn_orbs(pos, 100);
         }

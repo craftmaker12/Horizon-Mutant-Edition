@@ -295,6 +295,10 @@ impl Game<'_> {
     /// The `BaseCommandBlock` an edit screen shows: the block entity's or the
     /// minecart's.
     fn edit_base(&self, s: &CommandBlockScreen) -> Option<&CommandBlock> {
+        if s.pos == super::scepter::POS {
+            thread_local!(static SCEPTER: &'static CommandBlock = Box::leak(Box::default()));
+            return Some(SCEPTER.with(|block| *block));
+        }
         match s.cart {
             Some(id) => self.carts.iter().find(|c| c.id == id).map(|c| &c.command),
             None => self.command_block(s.pos),
@@ -618,6 +622,16 @@ impl Game<'_> {
         self.screen = Screen::CommandBlock;
         self.capture(false);
     }
+    /// The screen with no block behind it (`game/scepter.rs`).
+    pub(super) fn open_scepter_screen(&mut self) {
+        self.open_edit_screen(
+            super::scepter::POS,
+            None,
+            CommandBlock::default(),
+            Mode::Redstone,
+            false,
+        );
+    }
     pub(super) fn close_command_block(&mut self) {
         self.command_block_screen = None;
         self.screen = Screen::Playing;
@@ -898,7 +912,8 @@ impl Game<'_> {
     /// The edit screen's Done: a server's client sends the packet, the
     /// window's own world applies it (`handleSetCommandBlock`).
     fn set_command_block(&mut self, s: &CommandBlockScreen) {
-        if !self.can_use_game_master_blocks() {
+        let scepter = s.pos == super::scepter::POS;
+        if !scepter && !self.can_use_game_master_blocks() {
             self.system_message(Text::translate("advMode.notAllowed", &[]));
             return;
         }
@@ -923,6 +938,8 @@ impl Game<'_> {
                     | (i8::from(edit.conditional) << 1)
                     | (i8::from(edit.auto) << 2),
             }));
+        } else if scepter {
+            self.scepter_command(&edit.command);
         } else {
             self.apply_command_block(&edit);
         }
@@ -948,7 +965,9 @@ impl Game<'_> {
             auto: p.flags & 4 != 0,
         };
         self.as_guest(host, conn, |game| {
-            if allowed {
+            if edit.pos == super::scepter::POS {
+                game.scepter_command(&edit.command);
+            } else if allowed {
                 game.apply_command_block(&edit);
                 // BaseCommandBlock.onUpdated: the clients get the new command.
                 game.mark_block_entity_updated(edit.pos);

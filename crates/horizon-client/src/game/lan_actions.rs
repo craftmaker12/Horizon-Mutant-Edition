@@ -1612,6 +1612,9 @@ impl Game<'_> {
                     // still plays a note. The dig is marked begun for tick_mining.
                     let pos = a.pos;
                     let destroyed = self.as_guest(host, conn, |g| {
+                        if g.scepter_strike(pos) {
+                            return true;
+                        }
                         if g.creative {
                             let _ = g.break_block(pos);
                             return true;

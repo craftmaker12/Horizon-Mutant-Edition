@@ -77,6 +77,8 @@ mod breezes;
 mod brush;
 mod brute;
 mod mutant;
+mod horror;
+mod scepter;
 mod progression;
 mod bundles;
 mod campfire;
@@ -2650,6 +2652,8 @@ struct Game<'a> {
     spawn_scratch: natural_spawning::SpawnScratch,
     /// The mutants' night milestones in this world.
     mutant_progress: progression::Progress,
+    /// How far the milestone dread has set in, 0 to 1 (game/horror.rs).
+    horror: f32,
     trident_model: Option<horizon_client::mobs::Part>,
     arrow_model: Option<horizon_client::mobs::Part>,
     bee_stinger_model: Option<horizon_client::mobs::Part>,
@@ -6902,6 +6906,7 @@ impl Game<'_> {
                 self.screen = Screen::Inventory;
             }
         }
+        self.tick_horror();
         if self.remote.is_some() {
             self.tick_remote()?;
             return Ok(());
@@ -15198,6 +15203,7 @@ impl Game<'_> {
         };
         horizon_client::environment::apply_weather(&mut sky, rain, thunder);
         self.end_flash_sky(&mut sky, alpha);
+        self.horror_sky(&mut sky);
         if self.flash > 0 && !self.settings.file.bool("hideLightningFlashes") {
             // ClientLevel's flash layer while skyFlashTime > 0: the sky colour
             // moves 22% of the way to (0.8, 0.8, 1.0).
@@ -19104,6 +19110,7 @@ impl<'a> Game<'a> {
             spawners: Default::default(),
             spawn_scratch: Default::default(),
             mutant_progress: Default::default(),
+            horror: 0.0,
             trident_model: prepared.trident_model,
             arrow_model: prepared.arrow_model,
             bee_stinger_model: prepared.bee_stinger_model,

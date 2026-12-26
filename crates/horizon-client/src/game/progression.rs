@@ -31,6 +31,7 @@ impl Game<'_> {
         }
         if self.world.game_time % 20 == 7 {
             self.tick_mutant_night();
+            self.tick_horror_traces();
         }
     }
 
@@ -112,7 +113,7 @@ impl Game<'_> {
 
     /// Solid ground with five blocks of room on a ring around `origin`.
     /// `surface` also asks for open sky. Sixteen tries, then none.
-    fn mutant_spot(
+    pub(super) fn mutant_spot(
         &mut self,
         origin: Vec3,
         near: f64,

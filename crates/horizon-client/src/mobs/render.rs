@@ -1664,19 +1664,14 @@ fn render_visible(
     out: &mut Vec<Vertex>,
 ) {
     let overlay = u32::from(red_overlay(m));
-    if let Some(kind) = super::mutant::kind_of(m) {
+    let mutant = super::mutant::kind_of(m);
+    if mutant.is_some() || super::brute::is_brute(m) {
         if body_visible
-            && let Some(uv) = atlas("block/white_concrete").or_else(|| atlas(&m.kind.texture))
+            && let Some(plain) = atlas("block/white_concrete").or_else(|| atlas(&m.kind.texture))
         {
-            super::mutant_model::draw(m, kind, alpha, base, uv, light, overlay, out);
-        }
-        return;
-    }
-    if super::brute::is_brute(m) {
-        if body_visible
-            && let Some(uv) = atlas("block/white_concrete").or_else(|| atlas(&m.kind.texture))
-        {
-            super::brute::draw(m, alpha, base, uv, light, overlay, out);
+            // A corpse is only red while it would still be dying.
+            let overlay = if m.death_time > 20 { 0 } else { overlay };
+            super::mutant_model::draw(m, mutant, alpha, base, atlas, plain, light, overlay, out);
         }
         return;
     }

@@ -5,9 +5,8 @@
 
 use super::mutant::{Action, Tactics, anti_cheese, face, flank, walk};
 use super::{
-    Damage, DamageKind, Mob, MobEvent, MobWorld, Part, Polygon, Species, Who, anim::Poses,
+    Damage, DamageKind, Mob, MobEvent, MobWorld, Species, Who,
 };
-use crate::mesher::Vertex;
 use horizon_core::geometry::Vec3;
 use horizon_core::random::RandomSource;
 use std::sync::Arc;
@@ -24,7 +23,7 @@ const DETECTION: f64 = 32.0;
 /// Two blocks a second while nothing is in sight.
 const WANDER_SPEED: f64 = 0.1;
 
-const SMASH_WINDUP: u32 = 8;
+pub(super) const SMASH_WINDUP: u32 = 8;
 const SMASH_END: u32 = 12;
 const SMASH_COOLDOWN: u32 = 36;
 const SLAM_COOLDOWN: u32 = 140;
@@ -54,7 +53,7 @@ pub enum BossState {
 pub struct Brute {
     pub state: BossState,
     /// `Mob::age` when the state began.
-    since: u32,
+    pub(super) since: u32,
     smash_ready: u32,
     slam_ready: u32,
     roar_ready: u32,
@@ -62,7 +61,7 @@ pub struct Brute {
     landed: Option<u32>,
     revives: u8,
     /// Smashes started; its parity picks the swinging arm.
-    swings: u8,
+    pub(super) swings: u8,
     /// Set by the game for the critical hit it is about to deal.
     pub critical: bool,
     /// Where it is strolling to.
@@ -405,188 +404,4 @@ pub fn after_damage(m: &mut Mob, source: &Damage) {
     let mut events = Vec::new();
     enter(m, BossState::DownedReviving, &mut events);
     m.outbox.append(&mut events);
-}
-
-/// A box in model pixels (y down, the feet at y 24), relative to its pivot.
-fn cuboid(name: &str, pivot: [f32; 3], from: [f32; 3], size: [f32; 3], x_rot: f32) -> Part {
-    let [x0, y0, z0] = from;
-    let [x1, y1, z1] = [x0 + size[0], y0 + size[1], z0 + size[2]];
-    let c = [
-        [x0, y0, z0],
-        [x1, y0, z0],
-        [x1, y1, z0],
-        [x0, y1, z0],
-        [x0, y0, z1],
-        [x1, y0, z1],
-        [x1, y1, z1],
-        [x0, y1, z1],
-    ];
-    let faces = [
-        ([5, 4, 0, 1], [0.0, -1.0, 0.0]),
-        ([2, 3, 7, 6], [0.0, 1.0, 0.0]),
-        ([0, 4, 7, 3], [-1.0, 0.0, 0.0]),
-        ([1, 0, 3, 2], [0.0, 0.0, -1.0]),
-        ([5, 1, 2, 6], [1.0, 0.0, 0.0]),
-        ([4, 5, 6, 7], [0.0, 0.0, 1.0]),
-    ];
-    Part {
-        name: name.to_owned(),
-        pose: [pivot[0], pivot[1], pivot[2], x_rot, 0.0, 0.0, 1.0, 1.0, 1.0],
-        polygons: faces
-            .iter()
-            .map(|(corners, normal)| Polygon {
-                normal: *normal,
-                vertices: std::array::from_fn(|k| {
-                    let p: [f32; 3] = c[corners[k]];
-                    [p[0], p[1], p[2], 0.5, 0.5]
-                }),
-            })
-            .collect(),
-        children: Vec::new(),
-    }
-}
-
-/// The parts with their colours (RGB), posed for this frame.
-fn model(m: &Mob, alpha: f32) -> Vec<(Part, u32)> {
-    use std::f32::consts::PI;
-    let b = &m.extra.brute;
-    let t = m.age.saturating_sub(b.since) as f32 + alpha;
-    let swing = m.limb_speed.min(1.0);
-    let stride = (m.limb_position * 0.6662).cos() * swing;
-    let mut arms = [stride * 0.9, -stride * 0.9];
-    let mut head = 0.1;
-    match b.state {
-        BossState::MeleeSmash => {
-            let arm = usize::from(b.swings & 1);
-            arms[arm] = if t < SMASH_WINDUP as f32 {
-                -2.6 * t / SMASH_WINDUP as f32
-            } else {
-                -0.4
-            };
-        }
-        BossState::GroundSlam => {
-            // Overhead in the air, down once it lands.
-            arms = [if m.on_ground && t > 3.0 {
-                -0.5
-            } else {
-                -PI + 0.2
-            }; 2];
-        }
-        BossState::RoarSummon => {
-            head = -0.8;
-            arms = [-0.5; 2];
-        }
-        BossState::Chasing | BossState::DownedReviving => {}
-    }
-    const SKIN: u32 = 0x4E_7A34;
-    const SHIRT: u32 = 0x00_8B8B;
-    const PANTS: u32 = 0x3B_2E7E;
-    const EYES: u32 = 0x11_1111;
-    // About 15 degrees forward.
-    const LEAN: f32 = 0.262;
-    const TEAL: u32 = 0x00_A3A3;
-    const DARK_TEAL: u32 = 0x00_6B6B;
-    const MOSS: u32 = 0x3C_5E28;
-    const DARK_PANTS: u32 = 0x2C_2260;
-    let mut parts = Vec::new();
-    let mut add = |pivot, from, size, x_rot, rgb| {
-        parts.push((cuboid("brute", pivot, from, size, x_rot), rgb));
-    };
-    // The broad torso, 1.625 x 1.25 x 0.95 blocks, and the skin showing through it.
-    let chest = [0.0, 1.0, 0.0];
-    add(chest, [-13.0, -20.0, -7.6], [26.0, 20.0, 15.2], LEAN, SHIRT);
-    for (from, size) in [
-        // Shoulders.
-        ([-13.2, -20.2, -7.8], [8.0, 5.0, 15.6]),
-        ([8.2, -20.2, -7.8], [5.0, 3.0, 15.6]),
-        // Tears in the front and back.
-        ([1.0, -10.0, -7.75], [6.0, 5.0, 0.2]),
-        ([4.0, -5.0, -7.75], [3.0, 3.0, 0.2]),
-        ([-9.0, -6.0, -7.75], [4.0, 6.0, 0.2]),
-        ([-13.0, -15.0, -7.75], [3.0, 2.0, 0.2]),
-        ([9.0, -13.0, -7.75], [2.0, 2.0, 0.2]),
-        ([-3.0, -15.0, 7.55], [8.0, 7.0, 0.2]),
-        ([6.0, -7.0, 7.55], [5.0, 4.0, 0.2]),
-        ([-11.0, -5.0, 7.55], [4.0, 3.0, 0.2]),
-    ] {
-        add(chest, from, size, LEAN, SKIN);
-    }
-    // Lighter and darker threads around the tears.
-    for (from, size, rgb) in [
-        ([-6.0, -18.0, -7.72], [4.0, 2.0, 0.2], TEAL),
-        ([7.0, -10.0, -7.72], [2.0, 3.0, 0.2], TEAL),
-        ([-9.0, -8.0, -7.72], [2.0, 2.0, 0.2], DARK_TEAL),
-        ([-1.0, -5.0, -7.72], [3.0, 2.0, 0.2], DARK_TEAL),
-        ([-4.0, -18.0, -7.78], [2.0, 2.0, 0.2], MOSS),
-        ([3.0, -8.0, -7.8], [2.0, 2.0, 0.2], MOSS),
-        ([-9.0, -13.0, 7.52], [4.0, 3.0, 0.2], TEAL),
-        ([5.0, -17.0, 7.52], [5.0, 3.0, 0.2], DARK_TEAL),
-        ([-1.0, -13.0, 7.62], [3.0, 3.0, 0.2], MOSS),
-    ] {
-        add(chest, from, size, LEAN, rgb);
-    }
-    add(
-        [0.0, 1.0, 0.0],
-        [-8.0, -1.0, -5.0],
-        [16.0, 7.0, 10.0],
-        0.0,
-        PANTS,
-    );
-    // Stocky legs: torn purple trousers over bare shins.
-    for (x, rot) in [(-4.4, stride * 1.1), (4.4, -stride * 1.1)] {
-        let hip = [x, 6.0, 0.0];
-        add(hip, [-4.0, 0.0, -4.0], [8.0, 12.0, 8.0], rot, PANTS);
-        add(hip, [-3.8, 12.0, -3.8], [7.6, 6.0, 7.6], rot, SKIN);
-        add(hip, [-4.0, 12.0, -4.0], [3.0, 3.0, 8.0], rot, PANTS);
-        // Rips and stains, front and back.
-        add(hip, [0.5, 6.0, -4.15], [2.0, 2.0, 0.2], rot, SKIN);
-        add(hip, [-3.0, 2.0, -4.12], [3.0, 2.0, 0.2], rot, DARK_PANTS);
-        add(hip, [-2.0, 8.0, 3.95], [3.0, 3.0, 0.2], rot, SKIN);
-        add(hip, [1.0, 3.0, 3.92], [2.0, 3.0, 0.2], rot, DARK_PANTS);
-    }
-    // Extra-long arms, 0.46 x 1.75 x 0.46 blocks, with teal cuffs.
-    for (x, rot) in [(-16.7, arms[0]), (16.7, arms[1])] {
-        let shoulder = [x, -14.0, -4.0];
-        add(
-            shoulder,
-            [-3.68, -3.0, -3.68],
-            [7.36, 28.0, 7.36],
-            rot,
-            SKIN,
-        );
-        add(shoulder, [-4.0, -3.2, -4.0], [8.0, 9.0, 8.0], rot, SHIRT);
-        add(shoulder, [-4.0, 5.8, -4.0], [8.0, 2.0, 4.0], rot, SHIRT);
-    }
-    // The head, low and forward between the shoulders, with hollow eyes.
-    let neck = [0.0, -16.0, -9.0];
-    add(neck, [-5.2, -6.0, -7.5], [10.4, 9.6, 10.4], head, SKIN);
-    for x in [-3.6, 1.2] {
-        add(neck, [x, -2.6, -7.65], [2.4, 2.0, 0.2], head, EYES);
-    }
-    parts
-}
-
-/// Draws the brute in place of the zombie's model, untextured but tinted.
-pub fn draw(
-    m: &Mob,
-    alpha: f32,
-    base: glam::Mat4,
-    uv: [f32; 4],
-    light: u32,
-    overlay: u32,
-    out: &mut Vec<Vertex>,
-) {
-    let base = if m.extra.brute.state == BossState::DownedReviving {
-        // Flat on its back, pivoting at the feet.
-        base * glam::Mat4::from_translation(glam::Vec3::new(0.0, 1.5 - 0.4, 0.0))
-            * glam::Mat4::from_rotation_x(-std::f32::consts::FRAC_PI_2)
-            * glam::Mat4::from_translation(glam::Vec3::new(0.0, -1.5, 0.0))
-    } else {
-        base
-    };
-    let poses = Poses::default();
-    for (part, rgb) in &model(m, alpha) {
-        let color = super::render::abgr(*rgb);
-        super::render::draw(part, base, &poses, uv, color, light, overlay, out);
-    }
 }
