@@ -2,7 +2,7 @@
 //! tinted 16x16 pixel-art material (`mutant-content/.../mat_*.png`). Measures
 //! are model pixels, y down, feet at y 24, the face toward -z.
 
-use super::mutant::{Kind, State, pose_time};
+use super::mutant::{self, Kind, State, pose_time};
 use super::render::Atlas;
 use super::{Mob, Part, Polygon, anim::Poses, brute};
 use crate::mesher::Vertex;
@@ -272,13 +272,13 @@ pub fn draw(
                 Kind::Boulder => bodies::boulder(&pose),
                 Kind::Warden => bodies::warden(&pose),
                 // The shield shows once it is half dead.
-                Kind::Wither => bodies::wither(
-                    &pose,
-                    !pose.dead && m.health <= m.attrs.max_health * 0.5,
-                ),
+                Kind::Wither => {
+                    bodies::wither(&pose, !pose.dead && m.health <= m.attrs.max_health * 0.5)
+                }
                 Kind::SpiderPig => bodies::spider_pig(&pose, false, m.extra.saddled),
                 Kind::TamedSpiderPig => bodies::spider_pig(&pose, true, m.extra.saddled),
                 Kind::Web => bodies::web(&pose),
+                Kind::Wildfire => bodies::wildfire(&pose, mutant::broken_plates(m)),
             }
         }
     };

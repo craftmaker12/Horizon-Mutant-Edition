@@ -128,3 +128,36 @@ fn milestones_come_one_a_night_in_order() {
     assert_eq!(due(26, 15), Some((None, 0)));
     assert!(due(27, 15).is_none());
 }
+
+/// An arrow loosed from `z` blocks along the way a fresh mutant faces.
+fn arrow_from(m: &mut Mob, z: f64, amount: f32) -> bool {
+    m.invulnerable = 0;
+    let from = Some([0.0, 0.0, z]);
+    m.damage(
+        amount,
+        Damage {
+            kind: DamageKind::Arrow,
+            attacker: None,
+            from,
+        },
+    )
+}
+
+#[test]
+fn the_wildfire_turns_frontal_arrows_until_its_plates_break() {
+    let mut m = summoned(Kind::Wildfire);
+    let full = m.health;
+    // It faces +z at yaw 0: an arrow from behind gets through.
+    assert!(arrow_from(&mut m, -10.0, 5.0));
+    assert!(m.health < full);
+    let hurt = m.health;
+    // Four plates of twenty each.
+    for broken in 1..=mutant::PLATES {
+        assert!(!arrow_from(&mut m, 10.0, mutant::PLATE_HEALTH));
+        assert_eq!(mutant::broken_plates(&m), broken);
+    }
+    assert_eq!(m.health, hurt);
+    assert_eq!(m.extra.mutant.state, State::Staggered);
+    assert!(arrow_from(&mut m, 10.0, 9.0));
+    assert!(m.health < hurt);
+}

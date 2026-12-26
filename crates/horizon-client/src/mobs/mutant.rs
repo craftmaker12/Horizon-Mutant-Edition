@@ -34,10 +34,11 @@ pub enum Kind {
     SpiderPig,
     TamedSpiderPig,
     Web,
+    Wildfire,
 }
 
 impl Kind {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Skeleton,
         Self::Creeper,
         Self::Enderman,
@@ -50,6 +51,7 @@ impl Kind {
         Self::SpiderPig,
         Self::TamedSpiderPig,
         Self::Web,
+        Self::Wildfire,
     ];
 
     pub fn name(self) -> &'static str {
@@ -66,6 +68,7 @@ impl Kind {
             Self::SpiderPig => "Spider Pig",
             Self::TamedSpiderPig => "Tamed Spider Pig",
             Self::Web => "Sticky Web",
+            Self::Wildfire => "Wildfire",
         }
     }
 
@@ -80,6 +83,7 @@ impl Kind {
             // Not "wither": the vanilla boss brings its own bar and blasts.
             Self::Wither => "wither_skeleton",
             Self::SpiderPig | Self::TamedSpiderPig => "pig",
+            Self::Wildfire => "blaze",
         }
     }
 
@@ -92,6 +96,7 @@ impl Kind {
             Self::Warden => Species::Warden,
             Self::Wither => Species::WitherSkeleton,
             Self::SpiderPig | Self::TamedSpiderPig => Species::Pig,
+            Self::Wildfire => Species::Blaze,
         }
     }
 
@@ -109,6 +114,7 @@ impl Kind {
             Self::Wither => (2.0, 3.8, 3.0, 320.0, 0.2),
             Self::SpiderPig | Self::TamedSpiderPig => (1.3, 1.0, 0.7, 40.0, 0.22),
             Self::Web => (0.45, 0.45, 0.2, 1.0, 0.0),
+            Self::Wildfire => (1.5, 2.6, 2.1, 200.0, 0.14),
         }
     }
 
@@ -116,7 +122,12 @@ impl Kind {
     pub fn is_boss(self) -> bool {
         matches!(
             self,
-            Self::Skeleton | Self::Creeper | Self::Enderman | Self::Warden | Self::Wither
+            Self::Skeleton
+                | Self::Creeper
+                | Self::Enderman
+                | Self::Warden
+                | Self::Wither
+                | Self::Wildfire
         )
     }
 }
@@ -203,6 +214,10 @@ pub enum Action {
     },
     /// Where a web lands.
     Web { pos: [f64; 3], friendly: bool },
+    /// One of the wildfire's burst of fireballs.
+    Fireball { from: [f64; 3], target: [f64; 3] },
+    /// The wildfire's ground slam: a blow that also sets players alight.
+    FireShock { radius: f64, damage: f32 },
     /// The critical state is over: the mutant dies now.
     Finish,
 }
@@ -220,10 +235,14 @@ pub enum State {
     Throwing,
     Screaming,
     Critical,
+    /// Every shield plate is broken: the wildfire is open to all blows.
+    Staggered,
 }
 
 mod classic;
-const STATES: [State; 10] = [
+mod wildfire;
+pub use wildfire::{PLATE_HEALTH, PLATES, broken_plates};
+const STATES: [State; 11] = [
     State::Hunting,
     State::Volley,
     State::Slam,
@@ -234,6 +253,7 @@ const STATES: [State; 10] = [
     State::Throwing,
     State::Screaming,
     State::Critical,
+    State::Staggered,
 ];
 /// The entity event of `STATES[0]`. Vanilla and the brute use none of these.
 const EVENT_BASE: i8 = 115;
@@ -275,6 +295,8 @@ pub struct Mutant {
     /// A web spat by a tamed spider pig.
     pub friendly: bool,
     reflect_ready: u32,
+    /// Damage the wildfire's shield plates have soaked up.
+    pub shield_wear: f32,
 }
 
 fn feet(m: &Mob) -> [f64; 3] {
@@ -442,7 +464,10 @@ fn set_kind(m: &mut Mob, kind: Kind) {
     own.eye_height = eye;
     own.max_health = health;
     own.step_height = 1.0;
-    own.gravity = if matches!(kind, Kind::Boulder | Kind::Web | Kind::Wither) {
+    own.gravity = if matches!(
+        kind,
+        Kind::Boulder | Kind::Web | Kind::Wither | Kind::Wildfire
+    ) {
         0.0
     } else {
         GRAVITY
@@ -503,6 +528,9 @@ fn enter(m: &mut Mob, state: State, events: &mut Vec<MobEvent>) {
 /// A client's copy of the pose the server entered.
 pub fn client_event(m: &mut Mob, event: i8) {
     if kind_of(m).is_none() {
+        return;
+    }
+    if wildfire::client_plates(m, event) {
         return;
     }
     if let Some(state) = usize::try_from(i32::from(event) - i32::from(EVENT_BASE))
@@ -585,6 +613,9 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
         Kind::Wither => classic::wither(m, target, &mut velocity, events),
         Kind::SpiderPig | Kind::TamedSpiderPig => {
             classic::spider_pig(m, &mut tactics, w, target, &mut velocity, events);
+        }
+        Kind::Wildfire => {
+            wildfire::ai_step(m, &mut tactics, target, &mut velocity, events);
         }
         Kind::Boulder | Kind::Web => {}
     }
@@ -1138,6 +1169,9 @@ pub fn accept_damage(m: &mut Mob, amount: f32, source: &Damage) -> bool {
         return false;
     }
     if kind == Kind::Wither && !classic::wither_accepts(m, source) {
+        return false;
+    }
+    if kind == Kind::Wildfire && !wildfire::accepts(m, amount, source) {
         return false;
     }
     // Lightning and blasts feed the mutant creeper; its minions are its own.

@@ -5752,6 +5752,9 @@ impl Game<'_> {
             "mutant:mutant_wither_spawn_egg" => {
                 return Ok(self.use_mutant_egg(stack, MutantKind::Wither));
             }
+            "mutant:wildfire_spawn_egg" => {
+                return Ok(self.use_mutant_egg(stack, MutantKind::Wildfire));
+            }
             "mutant:spider_pig_spawn_egg" => {
                 return Ok(self.use_mutant_egg(stack, MutantKind::SpiderPig));
             }

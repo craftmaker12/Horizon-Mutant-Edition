@@ -122,6 +122,10 @@ impl Game<'_> {
                 }
             }
             Action::Web { pos, friendly } => self.mutant_web(pos, friendly),
+            Action::Fireball { from, target } => self.wildfire_fireball(mob, from, target),
+            Action::FireShock { radius, damage } => {
+                self.wildfire_shock(mob, at, radius, damage);
+            }
             Action::Finish => {
                 self.mob_hits_mob(
                     mob,
@@ -179,6 +183,46 @@ impl Game<'_> {
             skull.shoot(&mut self.world.random, dir, 1.0, 0.0);
             self.add_projectile(skull);
         }
+    }
+
+    /// One small fireball of the wildfire's burst.
+    fn wildfire_fireball(&mut self, mob: u32, from: [f64; 3], target: [f64; 3]) {
+        let dir = [0, 1, 2].map(|i| target[i] - from[i]);
+        let ball = Projectile::fireball(
+            ProjectileKind::SmallFireball,
+            Vec3::new(from[0], from[1], from[2]),
+            Some(Who::Mob(mob)),
+            dir,
+        );
+        self.add_projectile(ball);
+    }
+
+    /// The wildfire's slam: every player it hurts is thrown back and set
+    /// alight. A raised shield turns both away.
+    fn wildfire_shock(&mut self, mob: u32, at: [f64; 3], radius: f64, damage: f32) {
+        let shock = move |g: &mut Self| {
+            let spared = g.creative || g.spectator();
+            let Some(p) = g.player.as_ref() else {
+                return;
+            };
+            let from = Vec3::new(at[0], at[1], at[2]);
+            if spared || p.position.distance_squared(from) > radius * radius {
+                return;
+            }
+            let (dx, dz) = (from.x - p.position.x, from.z - p.position.z);
+            if !g.mob_hits_player_caused(damage, at, "minecraft:mob_attack", Some(mob)) {
+                return;
+            }
+            g.knock_back_player(1.6, dx, dz);
+            if let Some(p) = g.player.as_mut() {
+                p.velocity.y = 0.5;
+                if let Err(e) = p.ignite_for_ticks(100) {
+                    log::warn!("Wildfire shockwave: {e}");
+                }
+            }
+        };
+        shock(self);
+        self.each_guest_hit(shock);
     }
 
     /// Two wither skeletons, never more than four around.
@@ -502,6 +546,12 @@ impl Game<'_> {
                 ("mutant:necrotic_core", 1),
             ],
             Kind::SpiderPig | Kind::TamedSpiderPig => &[("minecraft:string", 3)],
+            Kind::Wildfire => {
+                self.audio
+                    .play("minecraft:entity.blaze.death", Some(pos), 2.0, 0.5);
+                self.death_poof(pos, 1.5, 2.5);
+                &[("mutant:wildfire_crown", 1), ("mutant:blazing_core", 1)]
+            }
             _ => return,
         };
         if !self.ui.rules.bool("mob_drops") {
@@ -521,6 +571,11 @@ impl Game<'_> {
             if self.world.random.next_float() < 0.5 {
                 drops.push((ARMOUR[(first + 1) % 4], 1));
             }
+        }
+        if kind == Kind::Wildfire {
+            // On top of what any blaze leaves.
+            let rods = 3 + self.world.random.next_int_bound(4).unwrap_or(0) as u32;
+            drops.push(("minecraft:blaze_rod", rods));
         }
         for (item, count) in drops {
             if self.items().get(item).is_some() {

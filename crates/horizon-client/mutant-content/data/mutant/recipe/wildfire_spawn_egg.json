@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "RPR",
+    "PEP",
+    "RPR"
+  ],
+  "key": {
+    "R": "minecraft:blaze_rod",
+    "P": "minecraft:blaze_powder",
+    "E": "minecraft:egg"
+  },
+  "result": {
+    "id": "mutant:wildfire_spawn_egg"
+  }
+}

@@ -2029,6 +2029,8 @@ impl Game<'_> {
             ("mutant_warden", horizon_client::mobs::mutant::Kind::Warden),
             ("mutant_wither", horizon_client::mobs::mutant::Kind::Wither),
             ("spider_pig", horizon_client::mobs::mutant::Kind::SpiderPig),
+            ("wildfire", horizon_client::mobs::mutant::Kind::Wildfire),
+            ("mutant_blaze", horizon_client::mobs::mutant::Kind::Wildfire),
         ]
         .into_iter()
         .find_map(|(id, kind)| (short == id).then_some(kind))

@@ -11,6 +11,8 @@ use horizon_core::random::RandomSource;
 use std::path::PathBuf;
 
 const STATE_FILE: &str = "horizon_mutants.json";
+/// Game ticks between two Wildfires: one Minecraft day.
+const WILDFIRE_REST: i64 = 24_000;
 /// What the world remembers, kept beside its `level.dat`.
 #[derive(Default)]
 pub(super) struct Progress {
@@ -19,6 +21,8 @@ pub(super) struct Progress {
     night: i64,
     /// A bit for each milestone already met.
     met: u8,
+    /// The game time from which a fortress may raise another Wildfire.
+    wildfire_after: i64,
 }
 
 impl Game<'_> {
@@ -32,6 +36,9 @@ impl Game<'_> {
         if self.world.game_time % 20 == 7 {
             self.tick_mutant_night();
             self.tick_horror_traces();
+        }
+        if self.world.game_time % 100 == 53 {
+            self.tick_wildfire();
         }
     }
 
@@ -56,7 +63,95 @@ impl Game<'_> {
             root: self.world_root.clone(),
             night: json["night"].as_i64().unwrap_or(0),
             met: json["met"].as_u64().unwrap_or(0) as u8,
+            wildfire_after: json["wildfire_after"].as_i64().unwrap_or(0),
         };
+    }
+
+    fn save_progress(&self) {
+        let saved = serde_json::json!({
+            "night": self.mutant_progress.night,
+            "met": self.mutant_progress.met,
+            "wildfire_after": self.mutant_progress.wildfire_after,
+        });
+        if let Err(e) = std::fs::write(self.world_root.join(STATE_FILE), saved.to_string()) {
+            log::warn!("Mutant progress was not saved: {e}");
+        }
+    }
+
+    /// A player inside a nether fortress may wake its Wildfire: one at a
+    /// time, and no more than one a day.
+    fn tick_wildfire(&mut self) {
+        if self.dim != Dim::Nether
+            || self.ui.difficulty == 0
+            || !self.ui.rules.bool("spawn_monsters")
+        {
+            return;
+        }
+        self.load_progress();
+        let now = self.world.game_time;
+        if now < self.mutant_progress.wildfire_after
+            || self
+                .mobs
+                .iter()
+                .any(|m| m.alive() && mutant::kind_of(m) == Some(Kind::Wildfire))
+        {
+            return;
+        }
+        let inside = self.level_players().iter().find_map(|p| {
+            let block = [p.position.x, p.position.y, p.position.z].map(|v| v.floor() as i32);
+            (p.alive && !p.creative && !p.spectator && self.in_structure(block, "fortress"))
+                .then_some(p.position)
+        });
+        let Some(origin) = inside else {
+            return;
+        };
+        // One look in three, so that it does not greet at the door.
+        if self.world.random.next_int_bound(3).ok() != Some(0) {
+            return;
+        }
+        let Some(at) = self.fortress_spot(origin) else {
+            return;
+        };
+        if self.summon_mutant(Kind::Wildfire, at).is_none() {
+            return;
+        }
+        self.mutant_progress.wildfire_after = now + WILDFIRE_REST;
+        self.save_progress();
+        self.audio
+            .play("minecraft:entity.blaze.ambient", Some(at), 3.0, 0.4);
+        self.death_poof(at, 1.5, 2.5);
+        self.announce("The fortress burns hotter: a Wildfire has awakened!".into());
+    }
+
+    /// Nether brick floor with room to hover, inside the fortress, 8 to 24
+    /// blocks from `origin`. Narrower than `mutant_spot`, for the corridors.
+    fn fortress_spot(&mut self, origin: Vec3) -> Option<[f64; 3]> {
+        for _ in 0..48 {
+            let angle = self.world.random.next_double() * std::f64::consts::TAU;
+            let distance = 8.0 + self.world.random.next_double() * 16.0;
+            let x = (origin.x + angle.cos() * distance).floor() as i32;
+            let z = (origin.z + angle.sin() * distance).floor() as i32;
+            if !self.world.loaded(x, z) {
+                continue;
+            }
+            let facts = self.res.facts();
+            let top = origin.y.floor() as i32 + 6;
+            let found = (top - 14..=top).rev().find(|&y| {
+                let ground = self.world.block(x, y - 1, z);
+                &*facts.get(ground).name == "minecraft:nether_bricks"
+                    && (-1..=1).all(|dx| {
+                        (-1..=1).all(|dz| {
+                            (0..3).all(|dy| facts.is_air(self.world.block(x + dx, y + dy, z + dz)))
+                        })
+                    })
+            });
+            if let Some(y) = found
+                && self.in_structure([x, y, z], "fortress")
+            {
+                return Some([f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5]);
+            }
+        }
+        None
     }
 
     /// One mutant at most per night, 25 to 47 blocks from a player on the
@@ -103,10 +198,7 @@ impl Game<'_> {
         }
         self.mutant_progress.night = night;
         self.mutant_progress.met |= bit;
-        let saved = serde_json::json!({ "night": night, "met": self.mutant_progress.met });
-        if let Err(e) = std::fs::write(self.world_root.join(STATE_FILE), saved.to_string()) {
-            log::warn!("Mutant progress was not saved: {e}");
-        }
+        self.save_progress();
         let name = kind.map_or(brute::NAME, Kind::name);
         self.announce(format!("Night {night}: a {name} has emerged!"));
     }

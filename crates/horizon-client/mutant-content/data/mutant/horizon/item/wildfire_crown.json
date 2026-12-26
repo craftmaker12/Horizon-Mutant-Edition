@@ -1,0 +1,34 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:wildfire_crown",
+    "minecraft:item_name": {
+      "translate": "item.mutant.wildfire_crown"
+    },
+    "minecraft:equippable": {
+      "slot": "head",
+      "asset_id": "minecraft:gold"
+    },
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "mutant:wildfire_crown",
+        "amount": 3.0,
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "mutant:wildfire_crown_toughness",
+        "amount": 2.0,
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ]
+  },
+  "max_stack_size": 1,
+  "rarity": "epic"
+}

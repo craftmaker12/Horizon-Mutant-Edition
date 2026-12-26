@@ -1,0 +1,13 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:blazing_core",
+    "minecraft:item_name": {
+      "translate": "item.mutant.blazing_core"
+    },
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    }
+  },
+  "rarity": "epic"
+}
