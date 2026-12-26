@@ -553,7 +553,11 @@ impl Game<'_> {
         }
         for i in 0..self.mobs.len() {
             if self.mobs[i].species() == Species::Warden && self.mobs[i].alive() {
-                self.warden_listen(i, event, pos, &ctx);
+                if horizon_client::mobs::mutant::kind_of(&self.mobs[i]).is_some() {
+                    self.mutant_vibration(i, pos);
+                } else {
+                    self.warden_listen(i, event, pos, &ctx);
+                }
             }
             if self.mobs[i].species() == Species::Allay && self.mobs[i].alive() {
                 self.allay_listen(i, event, pos, &ctx);

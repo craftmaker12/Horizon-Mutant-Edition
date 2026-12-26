@@ -13,5 +13,11 @@
   "item.mutant.mutant_skull": "Mutant Skull",
   "item.mutant.mutant_ribcage": "Mutant Ribcage",
   "item.mutant.mutant_greaves": "Mutant Greaves",
-  "item.mutant.mutant_boots": "Mutant Boots"
+  "item.mutant.mutant_boots": "Mutant Boots",
+  "item.mutant.mutant_warden_spawn_egg": "Mutant Warden Spawn Egg",
+  "item.mutant.mutant_wither_spawn_egg": "Mutant Wither Spawn Egg",
+  "item.mutant.spider_pig_spawn_egg": "Spider Pig Spawn Egg",
+  "item.mutant.echo_core": "Echo Core",
+  "item.mutant.necrotic_core": "Necrotic Core",
+  "item.mutant.mutant_nether_star": "Mutant Nether Star"
 }

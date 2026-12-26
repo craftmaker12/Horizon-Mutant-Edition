@@ -857,7 +857,7 @@ impl Game<'_> {
             self.tick_village_siege();
         }
         self.tick_raids();
-        self.tick_mutant_night();
+        self.tick_mutant_progression();
         self.tick_mutant_noise();
         horizon_client::spans::time("tick_creature_entities", || self.tick_creature_entities())
     }
@@ -5740,6 +5740,15 @@ impl Game<'_> {
             }
             "mutant:mutant_enderman_spawn_egg" => {
                 return Ok(self.use_mutant_egg(stack, MutantKind::Enderman));
+            }
+            "mutant:mutant_warden_spawn_egg" => {
+                return Ok(self.use_mutant_egg(stack, MutantKind::Warden));
+            }
+            "mutant:mutant_wither_spawn_egg" => {
+                return Ok(self.use_mutant_egg(stack, MutantKind::Wither));
+            }
+            "mutant:spider_pig_spawn_egg" => {
+                return Ok(self.use_mutant_egg(stack, MutantKind::SpiderPig));
             }
             "mutant:creeper_minion_egg" => {
                 return Ok(self.use_mutant_egg(stack, MutantKind::TamedMinion));

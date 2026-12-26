@@ -1,6 +1,6 @@
 //! The game's side of the Mutant Brute (`mobs/brute.rs`): summoning it, its
 //! minions and what its blows do to every player.
-use super::{Dim, Game};
+use super::Game;
 use horizon_client::items::ItemStack;
 use horizon_client::mobs::Damage;
 use horizon_client::mobs::brute::is_brute;
@@ -233,89 +233,5 @@ impl Game<'_> {
                 let health = (m.health / m.attrs.max_health).clamp(0.0, 1.0);
                 Some((m.id, health, boss_name(m)?))
             })
-    }
-
-    /// One brute on the night of every fifth day, 24 to 48 blocks from a player.
-    pub(super) fn tick_mutant_night(&mut self) {
-        let day = self.world.day_time.div_euclid(24000);
-        let time = self.world.day_time.rem_euclid(24000);
-        if self.dim != Dim::Overworld
-            || self.ui.difficulty == 0
-            || day <= 0
-            || day % 5 != 0
-            || !(13000..=23000).contains(&time)
-            || self.mutant_night == day
-            || self.world.game_time % 20 != 0
-            || !self.ui.rules.bool("spawn_monsters")
-        {
-            return;
-        }
-        if self
-            .mobs
-            .iter()
-            .any(|m| boss_name(m).is_some() && m.alive())
-        {
-            return;
-        }
-        let players = self.level_players();
-        let Some(player) = players.iter().find(|p| !p.spectator) else {
-            return;
-        };
-        let origin = player.position;
-        let Some(at) = self.mutant_night_spot(origin) else {
-            // Try again in a second.
-            return;
-        };
-        let turn = match (day / 5 - 1).rem_euclid(4) {
-            1 => Some(Kind::Skeleton),
-            2 => Some(Kind::Creeper),
-            3 => Some(Kind::Enderman),
-            _ => None,
-        };
-        let spawned = match turn {
-            Some(kind) => self.summon_mutant(kind, at).is_some(),
-            None => self.summon_brute(at),
-        };
-        if spawned {
-            self.mutant_night = day;
-            let line = Text::literal(format!(
-                "A {} has emerged in the night!",
-                turn.map_or("Mutant Brute", Kind::name)
-            ));
-            if self.lan.is_some() {
-                self.native_broadcast(line);
-            } else {
-                self.system_message(line);
-            }
-        }
-    }
-
-    /// Solid ground with room for the brute somewhere on the ring around `origin`.
-    fn mutant_night_spot(&mut self, origin: Vec3) -> Option<[f64; 3]> {
-        for _ in 0..16 {
-            let angle = self.world.random.next_double() * std::f64::consts::TAU;
-            let distance = 25.0 + self.world.random.next_double() * 22.0;
-            let x = (origin.x + angle.cos() * distance).floor() as i32;
-            let z = (origin.z + angle.sin() * distance).floor() as i32;
-            if !self.world.loaded(x, z) {
-                continue;
-            }
-            let facts = self.res.facts();
-            let top = origin.y.floor() as i32 + 16;
-            let found = (top - 40..=top).rev().find(|&y| {
-                let ground = self.world.block(x, y - 1, z);
-                // Grounded on a full block, with air over the whole hitbox.
-                facts.get(ground).solid_render
-                    && (-1..=1).all(|dx| {
-                        (-1..=1).all(|dz| {
-                            (0..4).all(|dy| facts.is_air(self.world.block(x + dx, y + dy, z + dz)))
-                        })
-                    })
-            });
-            if let Some(y) = found {
-                return Some([f64::from(x) + 0.5, f64::from(y), f64::from(z) + 0.5]);
-            }
-        }
-        None
     }
 }

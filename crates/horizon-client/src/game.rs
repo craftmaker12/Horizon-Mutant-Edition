@@ -77,6 +77,7 @@ mod breezes;
 mod brush;
 mod brute;
 mod mutant;
+mod progression;
 mod bundles;
 mod campfire;
 mod campfire_douse;
@@ -2647,8 +2648,8 @@ struct Game<'a> {
     spawners: spawner::SpawnerState,
     /// Reused candidate buffers for natural spawning.
     spawn_scratch: natural_spawning::SpawnScratch,
-    /// The last day a Mutant Brute came out at night.
-    mutant_night: i64,
+    /// The mutants' night milestones in this world.
+    mutant_progress: progression::Progress,
     trident_model: Option<horizon_client::mobs::Part>,
     arrow_model: Option<horizon_client::mobs::Part>,
     bee_stinger_model: Option<horizon_client::mobs::Part>,
@@ -5817,6 +5818,10 @@ impl Game<'_> {
             && let Some(hit) = block_hit
         {
             let held = self.held().cloned();
+            if self.use_warden_ritual(hit.pos, held.as_ref()) {
+                self.swing_arm();
+                return Ok(true);
+            }
             if self.use_lectern(hit.pos, held.as_ref()) {
                 self.swing_arm();
                 return Ok(true);
@@ -19098,7 +19103,7 @@ impl<'a> Game<'a> {
             creaking: Default::default(),
             spawners: Default::default(),
             spawn_scratch: Default::default(),
-            mutant_night: 0,
+            mutant_progress: Default::default(),
             trident_model: prepared.trident_model,
             arrow_model: prepared.arrow_model,
             bee_stinger_model: prepared.bee_stinger_model,

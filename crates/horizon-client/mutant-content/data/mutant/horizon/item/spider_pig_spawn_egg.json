@@ -1,0 +1,9 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:spider_pig_spawn_egg",
+    "minecraft:item_name": {
+      "translate": "item.mutant.spider_pig_spawn_egg"
+    }
+  }
+}

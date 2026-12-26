@@ -93,3 +93,38 @@ fn a_leap_rises_towards_a_player_on_a_pillar() {
     let v = mutant::leap_velocity(Vec3::ZERO, Vec3::new(3.0, 5.0, 0.0));
     assert!(v.y > 0.7 && v.x > 0.0);
 }
+
+#[test]
+fn every_kind_transforms_and_is_recognised() {
+    for kind in Kind::ALL {
+        let m = summoned(kind);
+        assert_eq!(mutant::kind_of(&m), Some(kind), "{kind:?}");
+    }
+}
+
+#[test]
+fn a_half_dead_wither_turns_projectiles_back() {
+    let mut m = summoned(Kind::Wither);
+    assert!(!hit(&mut m, DamageKind::Explosion, 20.0));
+    assert!(hit(&mut m, DamageKind::Arrow, 9.0));
+    hit(&mut m, DamageKind::PlayerAttack, 200.0);
+    let hurt = m.health;
+    assert!(!hit(&mut m, DamageKind::Arrow, 9.0));
+    assert_eq!(m.health, hurt);
+    assert!(hit(&mut m, DamageKind::PlayerAttack, 9.0));
+}
+
+#[test]
+fn milestones_come_one_a_night_in_order() {
+    use mutant::due;
+    assert!(due(4, 0).is_none());
+    assert_eq!(due(5, 0), Some((None, 1)));
+    assert!(due(11, 1).is_none());
+    assert_eq!(due(12, 1), Some((Some(Kind::Skeleton), 2)));
+    // A world that jumped ahead still meets them one by one.
+    assert_eq!(due(40, 0), Some((None, 1)));
+    assert_eq!(due(16, 3), Some((Some(Kind::Creeper), 4)));
+    assert_eq!(due(21, 7), Some((Some(Kind::Enderman), 8)));
+    assert_eq!(due(26, 15), Some((None, 0)));
+    assert!(due(27, 15).is_none());
+}

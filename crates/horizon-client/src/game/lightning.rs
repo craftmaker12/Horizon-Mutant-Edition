@@ -487,7 +487,7 @@ impl Game<'_> {
             };
             let at = [m.position.x, m.position.y, m.position.z];
             match m.species() {
-                Species::Pig if !peaceful => {
+                Species::Pig if !peaceful && m.custom_name.is_none() => {
                     m.removed = true;
                     events.push(MobEvent::SpawnKind {
                         kind: "minecraft:zombified_piglin".into(),

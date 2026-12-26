@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:necrotic_core",
+    "minecraft:item_name": {
+      "translate": "item.mutant.necrotic_core"
+    }
+  },
+  "rarity": "epic"
+}

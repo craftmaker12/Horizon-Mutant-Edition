@@ -46,6 +46,8 @@ fn cuboid(pivot: [f32; 3], from: [f32; 3], size: [f32; 3], x_rot: f32, z_rot: f3
     }
 }
 
+mod classic;
+
 #[derive(Default)]
 struct Boxes(Vec<(Part, u32)>);
 
@@ -341,6 +343,7 @@ pub fn draw(
     out: &mut Vec<Vertex>,
 ) {
     let timed = matches!(kind, Kind::Boulder)
+        || matches!(kind, Kind::Wither | Kind::Warden)
         || (kind == Kind::Creeper && m.extra.mutant.state == State::Hunting);
     let pose = Pose {
         stride: (m.limb_position * 0.6662).cos() * m.limb_speed.min(1.0),
@@ -354,10 +357,22 @@ pub fn draw(
         Kind::Minion => minion(&pose, false),
         Kind::TamedMinion => minion(&pose, true),
         Kind::Boulder => boulder(&pose),
+        Kind::Warden => classic::warden(&pose),
+        // The shield shows once it is half dead.
+        Kind::Wither => classic::wither(&pose, m.health <= m.attrs.max_health * 0.5),
+        Kind::SpiderPig => classic::spider_pig(&pose, false, m.extra.saddled),
+        Kind::TamedSpiderPig => classic::spider_pig(&pose, true, m.extra.saddled),
+        Kind::Web => classic::web(&pose),
     };
     let poses = Poses::default();
     for (part, rgb) in &boxes.0 {
         let color = super::render::abgr(*rgb);
+        // Glowing parts keep their colour in the dark.
+        let light = if classic::GLOW.contains(rgb) {
+            240 | 240 << 8
+        } else {
+            light
+        };
         super::render::draw(part, base, &poses, uv, color, light, overlay, out);
     }
 }

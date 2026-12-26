@@ -15,6 +15,12 @@
     "mutant:mutant_skull",
     "mutant:mutant_ribcage",
     "mutant:mutant_greaves",
-    "mutant:mutant_boots"
+    "mutant:mutant_boots",
+    "mutant:mutant_warden_spawn_egg",
+    "mutant:mutant_wither_spawn_egg",
+    "mutant:spider_pig_spawn_egg",
+    "mutant:echo_core",
+    "mutant:necrotic_core",
+    "mutant:mutant_nether_star"
   ]
 }

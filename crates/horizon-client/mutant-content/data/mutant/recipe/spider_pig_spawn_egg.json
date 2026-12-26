@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SPS",
+    "PEP",
+    "SPS"
+  ],
+  "key": {
+    "S": "minecraft:string",
+    "P": "minecraft:porkchop",
+    "E": "minecraft:egg"
+  },
+  "result": {
+    "id": "mutant:spider_pig_spawn_egg"
+  }
+}

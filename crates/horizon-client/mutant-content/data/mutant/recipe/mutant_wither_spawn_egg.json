@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SSS",
+    "DED",
+    " D "
+  ],
+  "key": {
+    "S": "minecraft:wither_skeleton_skull",
+    "D": "minecraft:diamond",
+    "E": "minecraft:egg"
+  },
+  "result": {
+    "id": "mutant:mutant_wither_spawn_egg"
+  }
+}

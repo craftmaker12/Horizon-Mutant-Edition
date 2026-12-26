@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:echo_core",
+    "minecraft:item_name": {
+      "translate": "item.mutant.echo_core"
+    }
+  },
+  "rarity": "epic"
+}

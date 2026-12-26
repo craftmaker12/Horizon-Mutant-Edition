@@ -454,6 +454,9 @@ impl Game<'_> {
         summonable.push("minecraft:mutant_skeleton".into());
         summonable.push("minecraft:mutant_creeper".into());
         summonable.push("minecraft:mutant_enderman".into());
+        summonable.push("minecraft:mutant_warden".into());
+        summonable.push("minecraft:mutant_wither".into());
+        summonable.push("minecraft:spider_pig".into());
         summonable.sort();
         summonable.dedup();
         reg.summonable = summonable;

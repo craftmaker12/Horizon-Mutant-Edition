@@ -5,7 +5,7 @@ use super::explosion::BlockInteraction;
 use super::{Game, dispenser, view_vector};
 use horizon_client::items::ItemStack;
 use horizon_client::mobs::mutant::{self, Action, Kind};
-use horizon_client::mobs::{Damage, DamageKind, Who, brute};
+use horizon_client::mobs::{Damage, DamageKind, Species, Who, brute};
 use horizon_client::projectiles::{Projectile, ProjectileKind};
 use horizon_core::geometry::Vec3;
 use horizon_core::random::RandomSource;
@@ -102,6 +102,26 @@ impl Game<'_> {
                 }
             }
             Action::Pull { radius, strength } => self.mutant_pull(at, radius, strength),
+            Action::SonicBeam { from, target } => self.mutant_beam(mob, from, target),
+            Action::Skulls {
+                from,
+                target,
+                count,
+            } => self.mutant_skulls(mob, from, target, count),
+            Action::Guards => self.mutant_guards(at),
+            Action::Spit {
+                from,
+                target,
+                friendly,
+            } => {
+                if let Some(id) = self.summon_mutant(Kind::Web, from)
+                    && let Some(m) = self.mobs.iter_mut().find(|m| m.id == id)
+                {
+                    m.extra.mutant.flight = mutant::throw_velocity(from, target);
+                    m.extra.mutant.friendly = friendly;
+                }
+            }
+            Action::Web { pos, friendly } => self.mutant_web(pos, friendly),
             Action::Finish => {
                 self.mob_hits_mob(
                     mob,
@@ -112,6 +132,111 @@ impl Game<'_> {
                         from: None,
                     },
                 );
+            }
+        }
+    }
+
+    /// The warden's beam: everyone near the line, through walls and armour.
+    fn mutant_beam(&mut self, mob: u32, from: [f64; 3], target: [f64; 3]) {
+        let a = Vec3::new(from[0], from[1], from[2]);
+        let d = [0, 1, 2].map(|i| target[i] - from[i]);
+        let length = d.iter().map(|v| v * v).sum::<f64>().max(0.01);
+        let beam = move |g: &mut Self| {
+            let spared = g.creative || g.spectator();
+            let Some(p) = g.player.as_ref() else {
+                return;
+            };
+            let to = [
+                p.position.x - a.x,
+                p.position.y + 1.0 - a.y,
+                p.position.z - a.z,
+            ];
+            let t = ((to[0] * d[0] + to[1] * d[1] + to[2] * d[2]) / length).clamp(0.0, 1.0);
+            let off: f64 = (0..3).map(|i| (to[i] - d[i] * t).powi(2)).sum();
+            if spared || off > 1.8 * 1.8 {
+                return;
+            }
+            if g.mob_hits_player_caused(14.0, from, "minecraft:sonic_boom", Some(mob)) {
+                g.knock_back_player(2.0, -d[0], -d[2]);
+            }
+        };
+        beam(self);
+        self.each_guest_hit(beam);
+    }
+
+    /// Explosive skulls fanned around the line to the target.
+    fn mutant_skulls(&mut self, mob: u32, from: [f64; 3], target: [f64; 3], count: u8) {
+        let [dx, dy, dz] = [0, 1, 2].map(|i| target[i] - from[i]);
+        for n in 0..count {
+            let turn = (f64::from(n) - f64::from(count - 1) / 2.0) * 0.2;
+            let (sin, cos) = turn.sin_cos();
+            let dir = [dx * cos - dz * sin, dy, dx * sin + dz * cos];
+            let mut skull = Projectile::new(
+                ProjectileKind::WitherSkull { dangerous: false },
+                Vec3::new(from[0], from[1], from[2]),
+                Some(Who::Mob(mob)),
+            );
+            skull.shoot(&mut self.world.random, dir, 1.0, 0.0);
+            self.add_projectile(skull);
+        }
+    }
+
+    /// Two wither skeletons, never more than four around.
+    fn mutant_guards(&mut self, at: [f64; 3]) {
+        let centre = Vec3::new(at[0], at[1], at[2]);
+        let mut near = self
+            .mobs
+            .iter()
+            .filter(|m| {
+                m.alive()
+                    && m.species() == Species::WitherSkeleton
+                    && mutant::kind_of(m).is_none()
+                    && m.position.distance_squared(centre) < 400.0
+            })
+            .count();
+        for dx in [2.0, -2.0] {
+            if near < 4 && self.ui.difficulty != 0 {
+                self.spawn_mob_spawned("wither_skeleton", [at[0] + dx, at[1], at[2]]);
+                near += 1;
+            }
+        }
+    }
+
+    /// Slows whoever the web meant, and leaves a cobweb where mobs may.
+    fn mutant_web(&mut self, pos: [f64; 3], friendly: bool) {
+        let centre = Vec3::new(pos[0], pos[1], pos[2]);
+        if friendly {
+            let caught: Vec<u32> = self
+                .mobs
+                .iter()
+                .filter(|m| m.alive() && m.hostile() && mutant::kind_of(m).is_none())
+                .filter(|m| m.position.distance_squared(centre) < 6.0)
+                .map(|m| m.id)
+                .collect();
+            for id in caught {
+                if let Some(m) = self.mobs.iter_mut().find(|m| m.id == id) {
+                    m.add_effect("minecraft:slowness", 100, 2);
+                }
+                self.mob_hits_mob(id, 4.0, Damage::of(DamageKind::MobAttack));
+            }
+        } else {
+            let web = move |g: &mut Self| {
+                let near = g
+                    .player
+                    .as_ref()
+                    .is_some_and(|p| p.position.distance_squared(centre) < 6.0);
+                if near && !g.creative && !g.spectator() {
+                    g.give_player_effect("minecraft:slowness", 60, 2);
+                }
+            };
+            web(self);
+            self.each_guest_hit(web);
+        }
+        let at = [0, 1, 2].map(|i| pos[i].floor() as i32);
+        let state = self.world.block(at[0], at[1], at[2]);
+        if !friendly && self.ui.rules.bool("mob_griefing") && self.res.facts().is_air(state) {
+            if let Err(error) = self.set_state_named(at, "minecraft:cobweb", &[]) {
+                log::warn!("Web failed: {error}");
             }
         }
     }
@@ -235,6 +360,8 @@ impl Game<'_> {
             return;
         }
         let mut noises = Vec::new();
+        // The warden also feels every footfall that is not sneaked.
+        let mut steps = Vec::new();
         let mut listen = |g: &mut Self| {
             let now = g.world.game_time;
             let fought = g.combat.last_hurt_mob.is_some_and(|(_, at)| now - at < 10);
@@ -245,18 +372,41 @@ impl Game<'_> {
                 && (p.sprinting || g.mining.is_some() || fought)
             {
                 noises.push([p.position.x, p.position.y, p.position.z]);
+            } else if let Some(p) = g.player.as_ref()
+                && !p.shift_key_down
+                && p.velocity.x.hypot(p.velocity.z) > 0.02
+            {
+                steps.push([p.position.x, p.position.y, p.position.z]);
             }
         };
         listen(self);
         self.each_guest_hit(&mut listen);
         let radius = config().noise_radius;
         for m in self.mobs.iter_mut().filter(|m| is_mutant_boss(m)) {
-            for at in &noises {
-                if m.distance_sqr(Vec3::new(at[0], at[1], at[2])) <= radius * radius {
+            let warden = mutant::kind_of(m) == Some(Kind::Warden);
+            let (reach, steps) = if warden {
+                (radius * 1.7, steps.as_slice())
+            } else {
+                (radius, &[][..])
+            };
+            for at in noises.iter().chain(steps) {
+                if m.distance_sqr(Vec3::new(at[0], at[1], at[2])) <= reach * reach {
                     let age = m.age;
                     m.extra.mutant.tactics.hear(*at, age);
                 }
             }
+        }
+    }
+
+    /// The Mutant Warden feels the same vibrations a sculk sensor does.
+    /// Those at its own feet are its own.
+    pub(super) fn mutant_vibration(&mut self, index: usize, pos: impl Into<[f64; 3]>) {
+        let at = pos.into();
+        let m = &mut self.mobs[index];
+        let d = m.distance_sqr(Vec3::new(at[0], at[1], at[2]));
+        if (16.0..=40.0 * 40.0).contains(&d) {
+            let age = m.age;
+            m.extra.mutant.tactics.hear(at, age);
         }
     }
 
@@ -342,6 +492,16 @@ impl Game<'_> {
                 ("mutant:creeper_minion_egg", 1),
             ],
             Kind::Enderman => &[("mutant:endersoul_hand", 1)],
+            Kind::Warden => &[
+                ("mutant:echo_core", 1),
+                ("minecraft:echo_shard", 3),
+                ("minecraft:sculk_catalyst", 1),
+            ],
+            Kind::Wither => &[
+                ("mutant:mutant_nether_star", 1),
+                ("mutant:necrotic_core", 1),
+            ],
+            Kind::SpiderPig | Kind::TamedSpiderPig => &[("minecraft:string", 3)],
             _ => return,
         };
         if !self.ui.rules.bool("mob_drops") {
@@ -368,7 +528,7 @@ impl Game<'_> {
                 self.spawn_item(stack, pos, dispenser::new_item_motion(), 10);
             }
         }
-        if !xp_taken {
+        if !xp_taken && kind.is_boss() {
             self.spawn_orbs(pos, 100);
         }
     }

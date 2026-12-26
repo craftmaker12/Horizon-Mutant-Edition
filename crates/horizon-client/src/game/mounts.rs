@@ -61,6 +61,9 @@ impl Game<'_> {
     }
     /// `Pig` / `Strider.mobInteract`: saddle an adult, or ride a saddled one.
     fn interact_steerable(&mut self, index: usize, item: &str) -> bool {
+        if let Some(used) = self.interact_spider_pig(index, item) {
+            return used;
+        }
         let held = self.inventory[self.selected].clone();
         let m = &mut self.mobs[index];
         if m.is_baby() || !m.alive() || Some(m.id) == self.riding {

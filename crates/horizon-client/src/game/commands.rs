@@ -2014,9 +2014,21 @@ impl Game<'_> {
         }
         let short = kind.trim_start_matches("minecraft:").to_owned();
         if let Some(kind) = [
-            ("mutant_skeleton", horizon_client::mobs::mutant::Kind::Skeleton),
-            ("mutant_creeper", horizon_client::mobs::mutant::Kind::Creeper),
-            ("mutant_enderman", horizon_client::mobs::mutant::Kind::Enderman),
+            (
+                "mutant_skeleton",
+                horizon_client::mobs::mutant::Kind::Skeleton,
+            ),
+            (
+                "mutant_creeper",
+                horizon_client::mobs::mutant::Kind::Creeper,
+            ),
+            (
+                "mutant_enderman",
+                horizon_client::mobs::mutant::Kind::Enderman,
+            ),
+            ("mutant_warden", horizon_client::mobs::mutant::Kind::Warden),
+            ("mutant_wither", horizon_client::mobs::mutant::Kind::Wither),
+            ("spider_pig", horizon_client::mobs::mutant::Kind::SpiderPig),
         ]
         .into_iter()
         .find_map(|(id, kind)| (short == id).then_some(kind))

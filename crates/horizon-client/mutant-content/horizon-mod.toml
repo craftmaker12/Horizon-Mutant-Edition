@@ -1,7 +1,7 @@
 id = "mutant"
 name = "Mutant Edition"
-version = "1.0.0"
-description = "The Mutant Brute's spawn egg and tracker."
+version = "1.1.0"
+description = "Mutant mobs: spawn eggs, relics and recipes."
 authors = ["craftmaker12"]
 api = "0.2"
 side = "both"

@@ -29,10 +29,15 @@ pub enum Kind {
     TamedMinion,
     Shadow,
     Boulder,
+    Warden,
+    Wither,
+    SpiderPig,
+    TamedSpiderPig,
+    Web,
 }
 
 impl Kind {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 12] = [
         Self::Skeleton,
         Self::Creeper,
         Self::Enderman,
@@ -40,6 +45,11 @@ impl Kind {
         Self::TamedMinion,
         Self::Shadow,
         Self::Boulder,
+        Self::Warden,
+        Self::Wither,
+        Self::SpiderPig,
+        Self::TamedSpiderPig,
+        Self::Web,
     ];
 
     pub fn name(self) -> &'static str {
@@ -51,6 +61,11 @@ impl Kind {
             Self::TamedMinion => "Tamed Creeper Minion",
             Self::Shadow => "Ender Shadow",
             Self::Boulder => "Void Boulder",
+            Self::Warden => "Mutant Warden",
+            Self::Wither => "Mutant Wither",
+            Self::SpiderPig => "Spider Pig",
+            Self::TamedSpiderPig => "Tamed Spider Pig",
+            Self::Web => "Sticky Web",
         }
     }
 
@@ -60,7 +75,11 @@ impl Kind {
             Self::Skeleton => "skeleton",
             Self::Creeper | Self::Minion | Self::TamedMinion => "creeper",
             Self::Enderman | Self::Shadow => "enderman",
-            Self::Boulder => "silverfish",
+            Self::Boulder | Self::Web => "silverfish",
+            Self::Warden => "warden",
+            // Not "wither": the vanilla boss brings its own bar and blasts.
+            Self::Wither => "wither_skeleton",
+            Self::SpiderPig | Self::TamedSpiderPig => "pig",
         }
     }
 
@@ -69,7 +88,10 @@ impl Kind {
             Self::Skeleton => Species::Skeleton,
             Self::Creeper | Self::Minion | Self::TamedMinion => Species::Creeper,
             Self::Enderman | Self::Shadow => Species::Enderman,
-            Self::Boulder => Species::Silverfish,
+            Self::Boulder | Self::Web => Species::Silverfish,
+            Self::Warden => Species::Warden,
+            Self::Wither => Species::WitherSkeleton,
+            Self::SpiderPig | Self::TamedSpiderPig => Species::Pig,
         }
     }
 
@@ -83,13 +105,46 @@ impl Kind {
             Self::TamedMinion => (0.5, 0.8, 0.6, 30.0, 0.22),
             Self::Shadow => (1.2, 4.2, 3.8, 1.0, 0.18),
             Self::Boulder => (0.9, 0.9, 0.45, 6.0, 0.0),
+            Self::Warden => (1.8, 4.6, 3.9, 420.0, 0.16),
+            Self::Wither => (2.0, 3.8, 3.0, 320.0, 0.2),
+            Self::SpiderPig | Self::TamedSpiderPig => (1.3, 1.0, 0.7, 40.0, 0.22),
+            Self::Web => (0.4, 0.4, 0.2, 1.0, 0.0),
         }
     }
 
-    /// The three with a health bar and boss loot.
+    /// Those with a health bar and boss loot.
     pub fn is_boss(self) -> bool {
-        matches!(self, Self::Skeleton | Self::Creeper | Self::Enderman)
+        matches!(
+            self,
+            Self::Skeleton | Self::Creeper | Self::Enderman | Self::Warden | Self::Wither
+        )
     }
+}
+
+/// The night each mutant first comes, in order. `None` is the brute.
+const MILESTONES: [(i64, Option<Kind>); 4] = [
+    (5, None),
+    (12, Some(Kind::Skeleton)),
+    (16, Some(Kind::Creeper)),
+    (21, Some(Kind::Enderman)),
+];
+/// After the last milestone, one of the four returns this often.
+const RETURN_EVERY: i64 = 5;
+
+/// The encounter due on `night`: the first unmet milestone reached, else a
+/// return visit. The second value is the milestone's bit.
+pub fn due(night: i64, met: u8) -> Option<(Option<Kind>, u8)> {
+    for (i, (from, kind)) in MILESTONES.into_iter().enumerate() {
+        if night >= from && met & (1 << i) == 0 {
+            return Some((kind, 1 << i));
+        }
+    }
+    let (last, _) = MILESTONES[MILESTONES.len() - 1];
+    if night > last && (night - last) % RETURN_EVERY == 0 {
+        let turn = ((night - last) / RETURN_EVERY - 1).rem_euclid(4) as usize;
+        return Some((MILESTONES[turn].1, 0));
+    }
+    None
 }
 
 pub fn kind_of(m: &Mob) -> Option<Kind> {
@@ -125,6 +180,24 @@ pub enum Action {
     Smash { pos: [i32; 3] },
     /// Players within `radius` are dragged towards the mutant.
     Pull { radius: f64, strength: f64 },
+    /// The warden's beam, through walls and armour.
+    SonicBeam { from: [f64; 3], target: [f64; 3] },
+    /// Wither skulls fanned towards `target`; `count` of them.
+    Skulls {
+        from: [f64; 3],
+        target: [f64; 3],
+        count: u8,
+    },
+    /// Wither skeleton guards.
+    Guards,
+    /// A glob of web spat at `target`; a friendly one spares players.
+    Spit {
+        from: [f64; 3],
+        target: [f64; 3],
+        friendly: bool,
+    },
+    /// Where a web lands.
+    Web { pos: [f64; 3], friendly: bool },
     /// The critical state is over: the mutant dies now.
     Finish,
 }
@@ -144,6 +217,7 @@ pub enum State {
     Critical,
 }
 
+mod classic;
 const STATES: [State; 10] = [
     State::Hunting,
     State::Volley,
@@ -189,8 +263,13 @@ pub struct Mutant {
     aux_ready: u32,
     /// Where a telegraphed attack will land.
     mark: [f64; 3],
-    /// A boulder's flight.
+    /// A boulder's or web's flight.
     pub flight: [f64; 3],
+    /// A wild spider pig stays hostile until this age.
+    pub angry_until: u32,
+    /// A web spat by a tamed spider pig.
+    pub friendly: bool,
+    reflect_ready: u32,
 }
 
 fn feet(m: &Mob) -> [f64; 3] {
@@ -358,10 +437,15 @@ fn set_kind(m: &mut Mob, kind: Kind) {
     own.eye_height = eye;
     own.max_health = health;
     own.step_height = 1.0;
-    own.gravity = if kind == Kind::Boulder { 0.0 } else { GRAVITY };
+    own.gravity = if matches!(kind, Kind::Boulder | Kind::Web | Kind::Wither) {
+        0.0
+    } else {
+        GRAVITY
+    };
     own.follow_range = DETECTION;
     own.knockback_resistance = if kind.is_boss() { 0.9 } else { 0.0 };
     own.flags.burns_in_day = false;
+    own.flags.climber = false;
     m.kind = Arc::new(own);
     m.attrs.max_health = health;
     m.attrs.knockback_resistance = m.kind.knockback_resistance;
@@ -375,7 +459,11 @@ pub fn ensure(m: &mut Mob) {
     };
     if m.kind.width != kind.body().0 {
         set_kind(m, kind);
-        m.persistent = kind.is_boss() || kind == Kind::TamedMinion;
+        m.persistent = kind.is_boss()
+            || matches!(
+                kind,
+                Kind::TamedMinion | Kind::SpiderPig | Kind::TamedSpiderPig
+            );
     }
 }
 
@@ -383,7 +471,7 @@ pub fn ensure(m: &mut Mob) {
 pub fn transform(m: &mut Mob, kind: Kind) {
     m.custom_name = Some(kind.name().to_owned());
     m.custom_name_text = None;
-    m.name_visible = kind.is_boss();
+    m.name_visible = kind.is_boss() || kind == Kind::TamedSpiderPig;
     m.extra.head = None;
     m.extra.chest = None;
     m.extra.legs = None;
@@ -461,13 +549,17 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
     let Some(kind) = kind_of(m) else {
         return;
     };
-    if kind == Kind::Boulder {
-        boulder(m, w, events);
-        return;
+    match kind {
+        Kind::Boulder => return boulder(m, w, events),
+        Kind::Web => return classic::web(m, w, events),
+        _ => {}
     }
     let mut tactics = m.extra.mutant.tactics;
     let target = match kind {
-        Kind::TamedMinion => hostile_near(m, w),
+        Kind::TamedMinion | Kind::TamedSpiderPig => hostile_near(m, w),
+        // The warden is blind: only what it has heard, or what touches it.
+        Kind::Warden => classic::hear(m, &mut tactics, w),
+        Kind::SpiderPig if m.age >= m.extra.mutant.angry_until => None,
         _ => sense(m, &mut tactics, w),
     };
     let mut velocity = Vec3::new(0.0, m.velocity.y, 0.0);
@@ -484,7 +576,12 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
             minion(m, &mut tactics, w, target, &mut velocity, events);
         }
         Kind::Shadow => shadow(m, &mut tactics, w, target, &mut velocity, events),
-        Kind::Boulder => {}
+        Kind::Warden => classic::warden(m, &mut tactics, w, target, &mut velocity, events),
+        Kind::Wither => classic::wither(m, target, &mut velocity, events),
+        Kind::SpiderPig | Kind::TamedSpiderPig => {
+            classic::spider_pig(m, &mut tactics, w, target, &mut velocity, events);
+        }
+        Kind::Boulder | Kind::Web => {}
     }
     if m.fluids.in_water {
         velocity.y = 0.1;
@@ -1012,6 +1109,9 @@ pub fn accept_damage(m: &mut Mob, amount: f32, source: &Damage) -> bool {
     if m.extra.mutant.state == State::Critical {
         return false;
     }
+    if kind == Kind::Wither && !classic::wither_accepts(m, source) {
+        return false;
+    }
     // Lightning and blasts feed the mutant creeper; its minions are its own.
     if kind == Kind::Creeper
         && matches!(
@@ -1036,6 +1136,9 @@ pub fn after_damage(m: &mut Mob, source: &Damage) {
     if let Some(from) = source.from {
         let age = m.age;
         m.extra.mutant.tactics.hear(from, age);
+        if kind == Kind::SpiderPig {
+            m.extra.mutant.angry_until = age + 400;
+        }
     }
     if m.health > 0.0
         || !matches!(kind, Kind::Creeper | Kind::Enderman)
