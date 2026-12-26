@@ -1,0 +1,31 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:mutant_boots",
+    "minecraft:item_name": {
+      "translate": "item.mutant.mutant_boots"
+    },
+    "minecraft:equippable": {
+      "slot": "feet",
+      "asset_id": "minecraft:chainmail"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "mutant:mutant_boots",
+        "amount": 3.0,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "mutant:mutant_boots_toughness",
+        "amount": 2.0,
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ]
+  },
+  "max_stack_size": 1,
+  "rarity": "epic"
+}

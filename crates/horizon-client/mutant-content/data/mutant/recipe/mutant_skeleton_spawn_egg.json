@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DFD",
+    "FEF",
+    "DFD"
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "F": "minecraft:bone",
+    "E": "minecraft:egg"
+  },
+  "result": {
+    "id": "mutant:mutant_skeleton_spawn_egg"
+  }
+}

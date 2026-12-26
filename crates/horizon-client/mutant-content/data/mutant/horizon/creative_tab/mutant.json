@@ -4,6 +4,17 @@
   "items": [
     "mutant:mutant_brute_spawn_egg",
     "mutant:mutant_tracker",
-    "mutant:hulk_hammer"
+    "mutant:hulk_hammer",
+    "mutant:mutant_skeleton_spawn_egg",
+    "mutant:mutant_creeper_spawn_egg",
+    "mutant:mutant_enderman_spawn_egg",
+    "mutant:creeper_minion_egg",
+    "mutant:creeper_shard",
+    "mutant:ribcage_bow",
+    "mutant:endersoul_hand",
+    "mutant:mutant_skull",
+    "mutant:mutant_ribcage",
+    "mutant:mutant_greaves",
+    "mutant:mutant_boots"
   ]
 }

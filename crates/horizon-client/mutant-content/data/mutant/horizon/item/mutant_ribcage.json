@@ -1,0 +1,31 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:mutant_ribcage",
+    "minecraft:item_name": {
+      "translate": "item.mutant.mutant_ribcage"
+    },
+    "minecraft:equippable": {
+      "slot": "chest",
+      "asset_id": "minecraft:chainmail"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "mutant:mutant_ribcage",
+        "amount": 8.0,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "mutant:mutant_ribcage_toughness",
+        "amount": 2.0,
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ]
+  },
+  "max_stack_size": 1,
+  "rarity": "epic"
+}

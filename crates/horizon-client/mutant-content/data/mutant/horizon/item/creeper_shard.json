@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:creeper_shard",
+    "minecraft:item_name": {
+      "translate": "item.mutant.creeper_shard"
+    }
+  },
+  "rarity": "rare"
+}

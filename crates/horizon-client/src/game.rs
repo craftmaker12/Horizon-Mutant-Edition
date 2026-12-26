@@ -76,6 +76,7 @@ mod bossbars;
 mod breezes;
 mod brush;
 mod brute;
+mod mutant;
 mod bundles;
 mod campfire;
 mod campfire_douse;

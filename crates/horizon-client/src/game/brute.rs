@@ -4,6 +4,7 @@ use super::{Dim, Game};
 use horizon_client::items::ItemStack;
 use horizon_client::mobs::Damage;
 use horizon_client::mobs::brute::is_brute;
+use horizon_client::mobs::mutant::{self, Kind};
 use horizon_client::text::Text;
 use horizon_core::geometry::Vec3;
 use horizon_core::random::RandomSource;
@@ -28,6 +29,14 @@ fn compass(dx: f64, dz: f64) -> &'static str {
     ];
     let turn = dx.atan2(-dz).to_degrees().rem_euclid(360.0);
     NAMES[((turn + 22.5) / 45.0) as usize % 8]
+}
+
+/// The name of a boss mutant, the brute among them.
+fn boss_name(m: &horizon_client::mobs::Mob) -> Option<&'static str> {
+    if is_brute(m) {
+        return Some(horizon_client::mobs::brute::NAME);
+    }
+    mutant::kind_of(m).filter(|k| k.is_boss()).map(Kind::name)
 }
 
 impl Game<'_> {
@@ -112,20 +121,21 @@ impl Game<'_> {
         let nearest = self
             .mobs
             .iter()
-            .filter(|m| is_brute(m) && m.alive())
-            .map(|m| (m.position.distance_squared(from).sqrt(), m.position))
-            .filter(|(d, _)| *d <= TRACKER_RANGE)
+            .filter(|m| m.alive())
+            .filter_map(|m| Some((boss_name(m)?, m)))
+            .map(|(name, m)| (m.position.distance_squared(from).sqrt(), m.position, name))
+            .filter(|(d, ..)| *d <= TRACKER_RANGE)
             .min_by(|a, b| a.0.total_cmp(&b.0));
         let (line, pitch) = match nearest {
-            Some((distance, at)) => (
+            Some((distance, at, name)) => (
                 format!(
-                    "Mutant Brute detected: {}m {}",
+                    "{name} detected: {}m {}",
                     distance.round(),
                     compass(at.x - from.x, at.z - from.z)
                 ),
                 1.8,
             ),
-            None => ("No Mutant Brute nearby".to_owned(), 0.6),
+            None => ("No mutant nearby".to_owned(), 0.6),
         };
         let line = Text::literal(line);
         match self.lan_acting_uuid {
@@ -203,8 +213,8 @@ impl Game<'_> {
         }
     }
 
-    /// The nearest brute's health bar for a survival player at `at`.
-    pub(super) fn brute_boss_bar(&self, at: [f64; 3]) -> Option<(u32, f32)> {
+    /// The nearest mutant's health bar for a survival player at `at`.
+    pub(super) fn brute_boss_bar(&self, at: [f64; 3]) -> Option<(u32, f32, &'static str)> {
         let from = Vec3::new(at[0], at[1], at[2]);
         let survival = self
             .level_players()
@@ -215,11 +225,14 @@ impl Game<'_> {
         }
         self.mobs
             .iter()
-            .filter(|m| is_brute(m) && m.alive() && !m.removed)
+            .filter(|m| m.alive() && !m.removed && boss_name(m).is_some())
             .map(|m| (m.position.distance_squared(from), m))
             .filter(|(d, _)| *d <= BAR_RANGE * BAR_RANGE)
             .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|(_, m)| (m.id, (m.health / m.attrs.max_health).clamp(0.0, 1.0)))
+            .and_then(|(_, m)| {
+                let health = (m.health / m.attrs.max_health).clamp(0.0, 1.0);
+                Some((m.id, health, boss_name(m)?))
+            })
     }
 
     /// One brute on the night of every fifth day, 24 to 48 blocks from a player.
@@ -237,7 +250,11 @@ impl Game<'_> {
         {
             return;
         }
-        if self.mobs.iter().any(|m| is_brute(m) && m.alive()) {
+        if self
+            .mobs
+            .iter()
+            .any(|m| boss_name(m).is_some() && m.alive())
+        {
             return;
         }
         let players = self.level_players();
@@ -249,9 +266,22 @@ impl Game<'_> {
             // Try again in a second.
             return;
         };
-        if self.summon_brute(at) {
+        let turn = match (day / 5 - 1).rem_euclid(4) {
+            1 => Some(Kind::Skeleton),
+            2 => Some(Kind::Creeper),
+            3 => Some(Kind::Enderman),
+            _ => None,
+        };
+        let spawned = match turn {
+            Some(kind) => self.summon_mutant(kind, at).is_some(),
+            None => self.summon_brute(at),
+        };
+        if spawned {
             self.mutant_night = day;
-            let line = Text::literal("A Mutant Brute has emerged in the night!".to_owned());
+            let line = Text::literal(format!(
+                "A {} has emerged in the night!",
+                turn.map_or("Mutant Brute", Kind::name)
+            ));
             if self.lan.is_some() {
                 self.native_broadcast(line);
             } else {

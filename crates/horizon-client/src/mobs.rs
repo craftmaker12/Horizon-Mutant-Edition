@@ -20,6 +20,8 @@ pub mod body_anim;
 pub mod brain;
 pub mod breeze;
 pub mod brute;
+pub mod mutant;
+pub mod mutant_model;
 pub mod camel;
 pub mod caravan;
 pub mod combat;
@@ -794,6 +796,7 @@ pub fn anger_left(anger_end: i64, game_time: i64) -> i32 {
 pub struct Extra {
     /// The Mutant Brute's state, used only by a zombie with its name.
     pub brute: brute::Brute,
+    pub mutant: mutant::Mutant,
     /// `Rabbit.moreCarrotTicks`: how long it is full of carrots (saved as `MoreCarrotTicks`).
     pub more_carrot_ticks: i32,
     /// `Ocelot.DATA_TRUSTING`: it no longer runs from players.
@@ -1234,6 +1237,12 @@ pub enum MobEvent {
         damage: f32,
         push: f64,
         lift: f64,
+    },
+    /// What a mutant does to players and the world (`mobs/mutant.rs`).
+    Mutant {
+        mob: u32,
+        at: [f64; 3],
+        action: mutant::Action,
     },
     /// A Mutant Brute's roar calls its minions.
     BruteMinions {
@@ -2652,13 +2661,17 @@ impl Mob {
         if source.is_fire() && (self.kind.flags.fire_immune) && !reflected {
             return false;
         }
-        if !ai::accepts_damage(self, &source, amount) {
+        // A mutant does not dodge or anger like the mob it travels as.
+        let is_mutant = mutant::kind_of(self).is_some();
+        if !is_mutant && !ai::accepts_damage(self, &source, amount) {
             return false;
         }
         // IronGolem.hurtServer: the crack level before the damage, compared after.
         let crackiness = (self.species() == Species::IronGolem).then(|| golem::crackiness(self));
         let mut amount = if reflected { 1000.0 } else { amount };
-        if !brute::accept_damage(self, &mut amount, &source) {
+        if !brute::accept_damage(self, &mut amount, &source)
+            || !mutant::accept_damage(self, amount, &source)
+        {
             return false;
         }
         if self.species() == Species::Armadillo {
@@ -2807,8 +2820,11 @@ impl Mob {
             };
             self.knockback(f64::from(0.4f32), dx, dz);
         }
-        ai::after_hurt(self, &source);
+        if !is_mutant {
+            ai::after_hurt(self, &source);
+        }
         brute::after_damage(self, &source);
+        mutant::after_damage(self, &source);
         if self.health <= 0.0 {
             self.health = 0.0;
         }

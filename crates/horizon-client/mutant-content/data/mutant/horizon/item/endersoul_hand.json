@@ -1,0 +1,15 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:endersoul_hand",
+    "minecraft:item_name": {
+      "translate": "item.mutant.endersoul_hand"
+    },
+    "minecraft:use_cooldown": {
+      "seconds": 3.0,
+      "cooldown_group": "mutant:endersoul_hand"
+    }
+  },
+  "max_stack_size": 1,
+  "rarity": "epic"
+}

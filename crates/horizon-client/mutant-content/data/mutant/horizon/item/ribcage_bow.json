@@ -1,0 +1,15 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:ribcage_bow",
+    "minecraft:item_name": {
+      "translate": "item.mutant.ribcage_bow"
+    },
+    "minecraft:use_cooldown": {
+      "seconds": 2.0,
+      "cooldown_group": "mutant:ribcage_bow"
+    }
+  },
+  "max_stack_size": 1,
+  "rarity": "epic"
+}

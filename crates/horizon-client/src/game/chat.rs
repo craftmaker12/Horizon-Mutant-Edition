@@ -451,6 +451,9 @@ impl Game<'_> {
         summonable.extend(thrown.map(|t| t.id.to_owned()));
         // The Horizon boss, summoned like an entity (game/brute.rs).
         summonable.push("minecraft:mutant_brute".into());
+        summonable.push("minecraft:mutant_skeleton".into());
+        summonable.push("minecraft:mutant_creeper".into());
+        summonable.push("minecraft:mutant_enderman".into());
         summonable.sort();
         summonable.dedup();
         reg.summonable = summonable;

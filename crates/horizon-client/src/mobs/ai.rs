@@ -604,6 +604,11 @@ pub fn tick(
         {
             super::equine::stand_tick(m);
         }
+    } else if super::mutant::kind_of(m).is_some() {
+        super::mutant::ensure(m);
+        if m.alive() {
+            super::mutant::ai_step(m, w, events);
+        }
     } else if super::brute::is_brute(m) {
         super::brute::ensure(m);
         if m.alive() {
@@ -1472,6 +1477,7 @@ fn burn_undead(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
     if m.kind.flags.burns_in_day
         && m.alive()
         && !super::brute::is_brute(m)
+        && super::mutant::kind_of(m).is_none()
         && sun_burn_tick(m, w)
     {
         if m.extra.head.is_some() {

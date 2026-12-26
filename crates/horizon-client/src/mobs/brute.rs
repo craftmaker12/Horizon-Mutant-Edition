@@ -3,6 +3,7 @@
 //! clients recognise it by that name. Its states, hitbox and cuboid model live
 //! here; players are hurt by the game (`game/brute.rs`).
 
+use super::mutant::{Action, Tactics, anti_cheese, face, flank, walk};
 use super::{
     Damage, DamageKind, Mob, MobEvent, MobWorld, Part, Polygon, Species, Who, anim::Poses,
 };
@@ -17,14 +18,11 @@ const REVIVE_HEALTH: f32 = 45.0;
 const MAX_REVIVES: u8 = 2;
 /// 3.4 blocks a second.
 const SPEED: f64 = 0.17;
-/// Jumps about 1.25 blocks, for ledges the step-up can't take.
-const JUMP: f64 = 0.42;
 /// 24 m/s² at 20 ticks a second.
 const GRAVITY: f64 = 0.06;
 const DETECTION: f64 = 32.0;
 /// Two blocks a second while nothing is in sight.
 const WANDER_SPEED: f64 = 0.1;
-const REPATH: u32 = 20;
 
 const SMASH_WINDUP: u32 = 8;
 const SMASH_END: u32 = 12;
@@ -71,8 +69,6 @@ pub struct Brute {
     wander: Option<[f64; 3]>,
     /// When the stroll, or the pause after it, ends.
     wander_until: u32,
-    /// The tick of the next path search.
-    repath: u32,
 }
 
 pub fn is_brute(m: &Mob) -> bool {
@@ -186,13 +182,6 @@ fn is_prey(species: Species) -> bool {
     matches!(species, Species::Villager | Species::IronGolem)
 }
 
-fn face(m: &mut Mob, dx: f64, dz: f64) {
-    let yaw = (-dx).atan2(dz).to_degrees() as f32;
-    m.yaw = yaw;
-    m.body_yaw = yaw;
-    m.head_yaw = yaw;
-}
-
 /// Hurts the villagers and iron golems within `radius`.
 fn strike_prey(m: &Mob, w: &MobWorld, radius: f64, amount: f32, events: &mut Vec<MobEvent>) {
     let source = Damage {
@@ -211,46 +200,8 @@ fn strike_prey(m: &Mob, w: &MobWorld, radius: f64, amount: f32, events: &mut Vec
     }
 }
 
-/// Sets the horizontal velocity towards `goal`, around obstacles when the
-/// pathfinder knows a way and straight at it when it does not.
-fn walk(m: &mut Mob, w: &MobWorld, goal: Vec3, speed: f64, velocity: &mut Vec3) {
-    if m.age >= m.extra.brute.repath {
-        // A search needs ground under the feet; try again next tick without it.
-        if m.on_ground || m.fluids.in_water {
-            m.extra.brute.repath = m.age + REPATH;
-            m.ai.nav.stop();
-            m.update_max_visited_nodes();
-            m.ai.nav.path = m.create_path_to_entity(w, [goal.x, goal.y, goal.z], 1);
-        }
-    }
-    let width = m.width();
-    let position = m.position;
-    let mut next = goal;
-    if let Some(path) = m.ai.nav.path.as_mut() {
-        while !path.is_done() {
-            let node = path.entity_pos_at(path.next, width);
-            if (node.x - position.x).hypot(node.z - position.z) > 0.5 {
-                next = node;
-                break;
-            }
-            path.advance();
-        }
-    }
-    let (dx, dz) = (next.x - position.x, next.z - position.z);
-    let distance = dx.hypot(dz);
-    if distance < 1.0e-4 {
-        return;
-    }
-    face(m, dx, dz);
-    velocity.x = dx / distance * speed;
-    velocity.z = dz / distance * speed;
-    if m.horizontal_collision && m.on_ground {
-        velocity.y = JUMP;
-    }
-}
-
 /// Strolls to random spots, pausing to look around between them.
-fn wander(m: &mut Mob, w: &MobWorld, velocity: &mut Vec3) {
+fn wander(m: &mut Mob, tactics: &mut Tactics, w: &MobWorld, velocity: &mut Vec3) {
     if let Some([x, y, z]) = m.extra.brute.wander {
         let arrived = (x - m.position.x).hypot(z - m.position.z) < 1.5;
         if arrived || m.age >= m.extra.brute.wander_until {
@@ -258,14 +209,13 @@ fn wander(m: &mut Mob, w: &MobWorld, velocity: &mut Vec3) {
             m.extra.brute.wander_until = m.age + 40 + (m.random.next_float() * 40.0) as u32;
             m.ai.nav.stop();
         } else {
-            walk(m, w, Vec3::new(x, y, z), WANDER_SPEED, velocity);
+            walk(m, tactics, w, Vec3::new(x, y, z), WANDER_SPEED, velocity);
         }
     } else if m.age >= m.extra.brute.wander_until {
         let x = m.position.x + (m.random.next_double() - 0.5) * 20.0;
         let z = m.position.z + (m.random.next_double() - 0.5) * 20.0;
         m.extra.brute.wander = Some([x, m.position.y, z]);
         m.extra.brute.wander_until = m.age + 160;
-        m.extra.brute.repath = m.age;
     } else if m.age % 20 == 0 {
         m.head_yaw = m.body_yaw + (m.random.next_float() - 0.5) * 100.0;
     }
@@ -273,20 +223,18 @@ fn wander(m: &mut Mob, w: &MobWorld, velocity: &mut Vec3) {
 
 /// The brute's whole AI step, in place of the zombie's.
 pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
-    let near = |p: Vec3| m.distance_sqr(p) <= DETECTION * DETECTION;
-    let player = w
-        .player
-        .as_ref()
-        .filter(|p| p.alive && !p.creative)
-        .map(|p| p.position);
+    let mut tactics = m.extra.mutant.tactics;
     // Creative players are ignored; villagers and iron golems never are.
-    let target = w
+    let prey = w
         .others
         .iter()
         .filter(|s| s.alive && is_prey(s.species))
         .map(|s| s.position)
-        .chain(player)
-        .filter(|p| near(*p))
+        .filter(|p| m.distance_sqr(*p) <= DETECTION * DETECTION)
+        .min_by(|a, b| m.distance_sqr(*a).total_cmp(&m.distance_sqr(*b)));
+    let target = super::mutant::sense(m, &mut tactics, w)
+        .into_iter()
+        .chain(prey)
         .min_by(|a, b| m.distance_sqr(*a).total_cmp(&m.distance_sqr(*b)));
     // Nobody to fight: drop the attack in progress and go back to strolling.
     if target.is_none()
@@ -299,6 +247,10 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
     }
     let elapsed = m.age.saturating_sub(m.extra.brute.since);
     let mut velocity = Vec3::new(0.0, m.velocity.y, 0.0);
+    if !m.on_ground {
+        velocity.x = m.velocity.x;
+        velocity.z = m.velocity.z;
+    }
     match m.extra.brute.state {
         BossState::Chasing => {
             if let Some(target) = target {
@@ -326,11 +278,25 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
                     // 6.5 blocks a second.
                     velocity.y = 0.325;
                     enter(m, BossState::GroundSlam, events);
-                } else if distance > 1.6 {
-                    walk(m, w, target, SPEED, &mut velocity);
+                } else {
+                    if distance > 1.6 {
+                        let goal = flank(m.id, m.position, target);
+                        walk(m, &mut tactics, w, goal, SPEED, &mut velocity);
+                    }
+                    let (leap, smash) = anti_cheese(m, &mut tactics, target);
+                    if let Some(leap) = leap {
+                        velocity = leap;
+                    }
+                    if let Some(pos) = smash {
+                        events.push(MobEvent::Mutant {
+                            mob: m.id,
+                            at: feet(m),
+                            action: Action::Smash { pos },
+                        });
+                    }
                 }
             } else {
-                wander(m, w, &mut velocity);
+                wander(m, &mut tactics, w, &mut velocity);
             }
         }
         BossState::MeleeSmash => {
@@ -403,6 +369,7 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
     if m.fluids.in_water {
         velocity.y = 0.1;
     }
+    m.extra.mutant.tactics = tactics;
     m.velocity = velocity;
     m.travel(w, Vec3::ZERO, events);
 }

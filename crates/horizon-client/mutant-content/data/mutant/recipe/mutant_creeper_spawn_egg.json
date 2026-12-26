@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DFD",
+    "FEF",
+    "DFD"
+  ],
+  "key": {
+    "D": "minecraft:diamond",
+    "F": "minecraft:gunpowder",
+    "E": "minecraft:egg"
+  },
+  "result": {
+    "id": "mutant:mutant_creeper_spawn_egg"
+  }
+}

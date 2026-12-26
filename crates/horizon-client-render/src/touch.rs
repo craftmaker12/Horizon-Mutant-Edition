@@ -57,7 +57,15 @@ pub fn item_uses_on_tap(item: &str) -> bool {
     item_places_entity_on_tap(item)
         || matches!(
             item,
-            "mutant:mutant_brute_spawn_egg" | "mutant:mutant_tracker" | "mutant:hulk_hammer"
+            "mutant:mutant_brute_spawn_egg"
+                | "mutant:mutant_skeleton_spawn_egg"
+                | "mutant:mutant_creeper_spawn_egg"
+                | "mutant:mutant_enderman_spawn_egg"
+                | "mutant:creeper_minion_egg"
+                | "mutant:ribcage_bow"
+                | "mutant:endersoul_hand"
+                | "mutant:mutant_tracker"
+                | "mutant:hulk_hammer"
         )
         || item
             .strip_prefix("minecraft:")

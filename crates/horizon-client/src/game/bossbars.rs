@@ -549,11 +549,11 @@ impl Game<'_> {
         }
         if viewer.here
             && viewer.alive
-            && let Some((id, progress)) = self.brute_boss_bar(viewer.at)
+            && let Some((id, progress, name)) = self.brute_boss_bar(viewer.at)
         {
             out.push(Offer {
                 id: super::lan::entity_uuid(id),
-                name: Tag::String(horizon_client::mobs::brute::NAME.into()),
+                name: Tag::String(name.into()),
                 progress,
                 color: 3,
                 overlay: 0,

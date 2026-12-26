@@ -1,0 +1,31 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:mutant_skull",
+    "minecraft:item_name": {
+      "translate": "item.mutant.mutant_skull"
+    },
+    "minecraft:equippable": {
+      "slot": "head",
+      "asset_id": "minecraft:chainmail"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "mutant:mutant_skull",
+        "amount": 3.0,
+        "operation": "add_value",
+        "slot": "head"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "mutant:mutant_skull_toughness",
+        "amount": 2.0,
+        "operation": "add_value",
+        "slot": "head"
+      }
+    ]
+  },
+  "max_stack_size": 1,
+  "rarity": "epic"
+}

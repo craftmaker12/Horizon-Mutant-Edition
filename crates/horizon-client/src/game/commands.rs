@@ -2013,6 +2013,21 @@ impl Game<'_> {
             return Err(err("commands.summon.invalidPosition", &[]));
         }
         let short = kind.trim_start_matches("minecraft:").to_owned();
+        if let Some(kind) = [
+            ("mutant_skeleton", horizon_client::mobs::mutant::Kind::Skeleton),
+            ("mutant_creeper", horizon_client::mobs::mutant::Kind::Creeper),
+            ("mutant_enderman", horizon_client::mobs::mutant::Kind::Enderman),
+        ]
+        .into_iter()
+        .find_map(|(id, kind)| (short == id).then_some(kind))
+        {
+            let name = Text::literal(kind.name());
+            if self.summon_mutant(kind, pos).is_none() {
+                return Err(err("commands.summon.failed", &[]));
+            }
+            self.feedback(Text::translate("commands.summon.success", &[name]));
+            return Ok(1);
+        }
         if short == "mutant_brute" {
             let name = Text::literal(horizon_client::mobs::brute::NAME);
             if !self.summon_brute(pos) {
@@ -2030,7 +2045,7 @@ impl Game<'_> {
                     .get(&kind)
                     .is_some_and(|t| t.category == "monster")
             {
-                return Err(err("commands.summon.failed.peaceful", &[]));
+                return Err(err("commands.summon.failed", &[]));
             }
             let before = self.spawned_mark();
             let name = match self.summon_with_nbt(&kind, pos, &nbt)? {
@@ -2048,7 +2063,7 @@ impl Game<'_> {
         let name;
         if let Some(t) = self.res.mob_types().get(&kind).cloned() {
             if self.ui.difficulty == 0 && t.category == "monster" {
-                return Err(err("commands.summon.failed.peaceful", &[]));
+                return Err(err("commands.summon.failed", &[]));
             }
             self.spawn_mob_spawned(&short, pos);
             name = Text::translate(&entity_name_key(&kind), &[]);

@@ -1,0 +1,31 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:mutant_greaves",
+    "minecraft:item_name": {
+      "translate": "item.mutant.mutant_greaves"
+    },
+    "minecraft:equippable": {
+      "slot": "legs",
+      "asset_id": "minecraft:chainmail"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "mutant:mutant_greaves",
+        "amount": 6.0,
+        "operation": "add_value",
+        "slot": "legs"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "mutant:mutant_greaves_toughness",
+        "amount": 2.0,
+        "operation": "add_value",
+        "slot": "legs"
+      }
+    ]
+  },
+  "max_stack_size": 1,
+  "rarity": "epic"
+}

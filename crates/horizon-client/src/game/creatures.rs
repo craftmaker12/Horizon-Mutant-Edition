@@ -4,6 +4,7 @@
 //! (feeding, shearing, milking, spawn eggs, throwing) and rendering.
 use super::{Dim, Game, InteractTarget, dispenser, view_vector};
 use horizon_assets::item_model::DisplayContext;
+use horizon_client::mobs::mutant::Kind as MutantKind;
 use horizon_client::{
     Result,
     arrows::EntityHit,
@@ -857,6 +858,7 @@ impl Game<'_> {
         }
         self.tick_raids();
         self.tick_mutant_night();
+        self.tick_mutant_noise();
         horizon_client::spans::time("tick_creature_entities", || self.tick_creature_entities())
     }
     /// `DistanceManager.inEntityTickingRange` in an entity-ticking chunk
@@ -1297,6 +1299,9 @@ impl Game<'_> {
         self.create_wither_rose(m);
         if horizon_client::mobs::brute::is_brute(m) {
             self.brute_loot(pos, consumed);
+        }
+        if let Some(kind) = horizon_client::mobs::mutant::kind_of(m) {
+            self.mutant_loot(kind, pos, consumed);
         }
         if m.species() == Species::CopperGolem {
             // CopperGolem.dropEquipment: the preserved equipment too.
@@ -1856,6 +1861,7 @@ impl Game<'_> {
                     lift,
                 } => self.brute_strike(mob, at, radius, damage, push, lift),
                 MobEvent::BruteMinions { at } => self.brute_minions(at),
+                MobEvent::Mutant { mob, at, action } => self.mutant_action(mob, at, action),
                 MobEvent::Push { target, velocity } => {
                     let v = Vec3::new(velocity[0], velocity[1], velocity[2]);
                     match target {
@@ -5726,6 +5732,20 @@ impl Game<'_> {
                 return Ok(thrown);
             }
             "mutant:mutant_brute_spawn_egg" => return Ok(self.use_brute_egg(stack)),
+            "mutant:mutant_skeleton_spawn_egg" => {
+                return Ok(self.use_mutant_egg(stack, MutantKind::Skeleton));
+            }
+            "mutant:mutant_creeper_spawn_egg" => {
+                return Ok(self.use_mutant_egg(stack, MutantKind::Creeper));
+            }
+            "mutant:mutant_enderman_spawn_egg" => {
+                return Ok(self.use_mutant_egg(stack, MutantKind::Enderman));
+            }
+            "mutant:creeper_minion_egg" => {
+                return Ok(self.use_mutant_egg(stack, MutantKind::TamedMinion));
+            }
+            "mutant:ribcage_bow" => return Ok(self.use_mutant_relic(stack, false)),
+            "mutant:endersoul_hand" => return Ok(self.use_mutant_relic(stack, true)),
             "mutant:mutant_tracker" => return Ok(self.use_mutant_tracker()),
             "mutant:hulk_hammer" => return Ok(self.use_hulk_hammer(stack)),
             _ if item.ends_with("_spawn_egg") => return self.use_spawn_egg(stack),
