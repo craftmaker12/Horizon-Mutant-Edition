@@ -108,7 +108,7 @@ impl Kind {
             Self::Warden => (1.8, 4.6, 3.9, 420.0, 0.16),
             Self::Wither => (2.0, 3.8, 3.0, 320.0, 0.2),
             Self::SpiderPig | Self::TamedSpiderPig => (1.3, 1.0, 0.7, 40.0, 0.22),
-            Self::Web => (0.4, 0.4, 0.2, 1.0, 0.0),
+            Self::Web => (0.45, 0.45, 0.2, 1.0, 0.0),
         }
     }
 
