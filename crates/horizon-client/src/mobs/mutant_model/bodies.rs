@@ -460,53 +460,59 @@ pub(super) fn wither(p: &Pose, shielded: bool) -> Bone {
     root
 }
 
-/// A pig on eight jointed legs.
+/// A pig's big head on a black spider: eight long legs with high knees and a
+/// swollen abdomen behind.
 pub(super) fn spider_pig(p: &Pose, tamed: bool, saddled: bool) -> Bone {
-    const SKIN: u32 = 0xF0_A8A8;
-    const SNOUT: u32 = 0xD0_787E;
-    const LEG: u32 = 0x4A_343A;
-    const RED: u32 = 0xE0_2020;
+    const SKIN: u32 = 0xF4_AEAA;
+    const SNOUT: u32 = 0xE8_9296;
+    const NOSTRIL: u32 = 0x8A_4650;
+    const HIDE: u32 = 0x32_2420;
+    const BELLY: u32 = 0x26_1A18;
+    const LEG: u32 = 0x24_1A18;
     let mut root = Bone::default();
     for i in 0..4 {
-        let z = -6.0 + i as f32 * 4.5;
+        let z = -2.5 + i as f32 * 3.0;
         let wave = if i % 2 == 0 { 1.0 } else { -1.0 };
         for side in [-1.0_f32, 1.0] {
             let step = p.stride(wave * side);
             let lift = p.knee(wave * side) * 0.3;
-            let fan = (i as f32 - 1.5) * 0.22 * side;
-            // Up and out to the knee, then down to the ground.
-            let mut hip = Bone::new(
-                [side * 6.0, 15.0, z],
-                [0.0, fan + step * 0.4, side * (-0.55 - lift)],
-            );
-            let x = if side < 0.0 { -10.0 } else { 0.0 };
-            hip.cube([x, -1.2, -1.2], [10.0, 2.4, 2.4], Mat::Scale, LEG);
-            let mut shin = Bone::new([side * 10.0, 0.0, 0.0], [0.0, 0.0, side * 0.55]);
-            shin.cube([-1.0, -1.0, -1.0], [2.0, 15.0, 2.0], Mat::Scale, LEG)
-                .cube([-1.4, -1.4, -1.4], [2.8, 2.8, 2.8], Mat::Scale, 0x6A_3040);
-            hip.add(shin);
+            // The front pair reach forward, the hind pair back.
+            let fan = (1.5 - i as f32) * 0.48 * side;
+            let mut hip = Bone::new([side * 5.0, 15.0, z], [0.0, fan + step * 0.35 * side, 0.0]);
+            // Up and out to the knee, then a long drop to the ground.
+            let mut thigh = Bone::new([0.0; 3], [0.0, 0.0, side * (-0.74 - lift)]);
+            let x = if side < 0.0 { -15.0 } else { 0.0 };
+            thigh.cube([x, -1.5, -1.5], [15.0, 3.0, 3.0], Mat::Scale, LEG);
+            let mut shin = Bone::new([side * 15.0, 0.0, 0.0], [0.0, 0.0, side * 0.49]);
+            shin.cube([-1.6, -1.6, -1.6], [3.2, 3.2, 3.2], Mat::Scale, HIDE)
+                .cube([-1.2, 0.0, -1.2], [2.4, 19.6, 2.4], Mat::Scale, LEG);
+            thigh.add(shin);
+            hip.add(thigh);
             root.add(hip);
         }
     }
     let mut body = Bone::new([0.0, 14.0, 0.0], [p.breath() * 0.02, 0.0, 0.0]);
-    body.cube([-7.0, -5.0, -8.0], [14.0, 10.0, 16.0], Mat::Skin, SKIN)
-        .cube([-6.0, -6.0, 7.0], [12.0, 10.0, 10.0], Mat::Scale, LEG)
-        .cube([-1.0, -6.2, 9.0], [2.0, 0.4, 6.0], Mat::Glow, RED)
-        .cube([-3.0, -6.2, 11.0], [6.0, 0.4, 2.0], Mat::Glow, RED);
-    let mut head = Bone::new([0.0, -1.0, -8.0], [p.breath() * 0.08, p.stride(0.1), 0.0]);
-    head.cube([-5.0, -5.0, -8.0], [10.0, 9.0, 8.0], Mat::Skin, SKIN)
-        .cube([-3.0, -1.0, -10.0], [6.0, 4.0, 2.0], Mat::Skin, SNOUT)
-        .pair([1.0, 0.0, -10.2], [1.0, 2.0, 0.3], Mat::Void, 0x50_2830)
-        .pair([3.0, -7.0, -5.0], [2.0, 3.0, 1.0], Mat::Skin, SNOUT)
-        .pair([2.0, 3.0, -9.0], [1.2, 3.0, 1.2], Mat::Bone, 0xE8_E0C0);
-    let eye = if tamed { 0x20_2020 } else { RED };
-    let mat = if tamed { Mat::Void } else { Mat::Glow };
-    head.pair([2.0, -3.0, -8.2], [2.0, 1.6, 0.3], mat, eye)
-        .pair([1.2, -4.6, -8.2], [1.0, 1.0, 0.3], mat, eye);
+    body.cube([-5.5, -4.0, -5.0], [11.0, 8.0, 12.0], Mat::Scale, BELLY);
+    let mut abdomen = Bone::new([0.0, -1.0, 6.0], [0.12 + p.breath() * 0.03, 0.0, 0.0]);
+    abdomen
+        .cube([-7.5, -7.0, 0.0], [15.0, 13.0, 15.0], Mat::Scale, HIDE)
+        .cube([-5.5, -8.5, 2.0], [11.0, 1.5, 11.0], Mat::Scale, HIDE)
+        .cube([-5.0, -5.0, 15.0], [10.0, 9.0, 2.0], Mat::Scale, BELLY);
+    body.add(abdomen);
+    let mut head = Bone::new([0.0, -1.0, -5.0], [p.breath() * 0.06, p.stride(0.1), 0.0]);
+    head.cube([-6.5, -6.5, -11.0], [13.0, 12.0, 11.0], Mat::Skin, SKIN)
+        .cube([-3.5, -0.5, -13.0], [7.0, 4.5, 2.0], Mat::Skin, SNOUT)
+        .pair([1.5, 0.8, -13.2], [1.4, 1.8, 0.3], Mat::Void, NOSTRIL)
+        .pair([3.0, -2.8, -11.2], [1.6, 1.8, 0.3], Mat::Glow, 0xF4_F4F4)
+        .pair([4.6, -2.8, -11.2], [1.6, 1.8, 0.3], Mat::Void, 0x14_0C0C);
     body.add(head);
+    if tamed {
+        // A red collar marks a friend.
+        body.cube([-5.8, -4.3, -5.2], [11.6, 8.6, 1.6], Mat::Cloth, 0xC8_2020);
+    }
     if saddled {
-        body.cube([-7.4, -6.0, -3.0], [14.8, 2.0, 9.0], Mat::Cloth, 0x9A_5C30)
-            .cube([-7.6, -4.0, 0.0], [15.2, 7.0, 2.0], Mat::Cloth, 0x4A_3018);
+        body.cube([-5.9, -5.2, -3.0], [11.8, 1.4, 8.0], Mat::Cloth, 0x9A_5C30)
+            .cube([-6.1, -4.0, 0.0], [12.2, 6.0, 2.0], Mat::Cloth, 0x4A_3018);
     }
     root.add(body);
     root
