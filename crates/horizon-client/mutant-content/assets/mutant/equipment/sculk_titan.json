@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "mutant:sculk_titan"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "mutant:sculk_titan"
+      }
+    ]
+  }
+}

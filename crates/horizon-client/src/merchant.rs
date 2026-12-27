@@ -307,6 +307,8 @@ pub struct Session {
     /// The trading player's reputation and Hero of the Village amplifier.
     pub reputation: i32,
     pub hero: Option<i32>,
+    /// A share off every price for worn emerald armor.
+    pub gear_discount: f64,
     /// Trade set sequences the session may draw from (the next levels'), lent
     /// by the world's `RandomSequences` and given back when it closes.
     pub sequences: std::collections::BTreeMap<String, XoroshiroRandom>,
@@ -332,6 +334,7 @@ impl Session {
             origin: [0.0; 3],
             reputation: 0,
             hero: None,
+            gear_discount: 0.0,
             sequences: Default::default(),
             selection_hint: 0,
             active: None,
@@ -356,6 +359,12 @@ impl Session {
     pub fn update_special_prices(&mut self) {
         if self.villager {
             update_special_prices(&mut self.offers, self.reputation, self.hero);
+            if self.gear_discount > 0.0 {
+                for offer in &mut self.offers {
+                    let count = f64::from(offer.base_cost_a.stack.count);
+                    offer.special_price_diff -= ((self.gear_discount * count).floor() as i32).max(1);
+                }
+            }
         }
     }
     /// `AbstractVillager.notifyTrade`: the offer's use, then `rewardTradeXp`

@@ -1,0 +1,18 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:lab_note_3",
+    "minecraft:item_name": {
+      "translate": "item.mutant.lab_note_3"
+    },
+    "minecraft:lore": [
+      {
+        "text": "Something below the deep city hears us."
+      },
+      {
+        "text": "Its heart would make armor nothing breaks."
+      }
+    ]
+  },
+  "max_stack_size": 16
+}

@@ -61,6 +61,26 @@ impl Game<'_> {
             || self.offhand.as_ref().is_some_and(|s| &*s.item == ITEM)
     }
 
+    /// A swing or tap with the scepter opens its screen too, so that touch
+    /// screens need no Use button. Sneaking keeps the strike, and a swing at
+    /// an entity stays a blow.
+    pub(super) fn scepter_tap(&mut self) -> bool {
+        let sneaking = self.keys.contains(&winit::keyboard::KeyCode::ShiftLeft)
+            || self.player.as_ref().is_some_and(|p| p.shift_key_down);
+        if self.screen != super::Screen::Playing
+            || self.lan_acting.is_some()
+            || self.spectator()
+            || sneaking
+            || !self.held().is_some_and(|s| &*s.item == ITEM)
+            || self.entity_targeted()
+        {
+            return false;
+        }
+        self.swing_arm();
+        self.open_scepter_screen();
+        true
+    }
+
     /// Right-click: the window shows the screen; a server's side only agrees.
     pub(super) fn use_scepter(&mut self) -> bool {
         if self.spectator() {

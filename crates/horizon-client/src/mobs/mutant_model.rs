@@ -304,3 +304,49 @@ pub fn draw(
         }
     }
 }
+
+/// The joints of the dragon's model with nothing on them but the mutant's
+/// armor: horns, spines along neck and back, and blades on the wings. Drawn
+/// with the dragon's own poses, so it follows every movement.
+pub fn dragon_armor(model: &Part) -> Part {
+    let mut children: Vec<Part> = model.children.iter().map(dragon_armor).collect();
+    let name = model.name.as_str();
+    let mut add = |from: [f32; 3], size: [f32; 3]| {
+        children.push(part(&Cube {
+            from,
+            size,
+            mat: Mat::Plate,
+            rgb: 0,
+        }));
+    };
+    if name == "head" {
+        for x in [-8.0, 4.0] {
+            add([x, -16.0, 0.0], [4.0, 10.0, 4.0]);
+            add([x, -22.0, 4.0], [3.0, 8.0, 3.0]);
+            add([x, -26.0, 8.0], [2.0, 6.0, 2.0]);
+        }
+    } else if name.starts_with("neck") {
+        add([-1.5, -13.0, -3.0], [3.0, 9.0, 6.0]);
+    } else if name == "body" {
+        for z in [-12.0, 4.0, 20.0, 36.0] {
+            add([-9.0, -2.0, z], [18.0, 5.0, 10.0]);
+            add([-2.0, -14.0, z + 2.0], [4.0, 12.0, 6.0]);
+        }
+    } else if name.contains("wing") {
+        let side = if name.starts_with("left") { 1.0 } else { -1.0 };
+        for i in 0..4 {
+            let x = side * (8.0 + i as f32 * 14.0) - 4.0;
+            add([x, -8.0, -7.0], [8.0, 6.0, 8.0]);
+            add([x + 2.0, -18.0, -4.0], [4.0, 10.0, 4.0]);
+        }
+        if name.ends_with("tip") {
+            add([side * 60.0 - 6.0, -3.0, -4.0], [12.0, 4.0, 4.0]);
+        }
+    }
+    Part {
+        name: model.name.clone(),
+        pose: model.pose,
+        polygons: Vec::new(),
+        children,
+    }
+}

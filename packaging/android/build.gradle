@@ -15,7 +15,7 @@ android {
         applicationId providers.gradleProperty('appId').getOrElse('com.goydevv.horizon')
         minSdk providers.gradleProperty('minSdk').getOrElse('28').toInteger()
         targetSdk 35
-        versionCode providers.gradleProperty('devVersionCode').getOrElse('32').toInteger()
+        versionCode providers.gradleProperty('devVersionCode').getOrElse('33').toInteger()
         versionName '1.0.2' + (providers.gradleProperty('devVersionCode').isPresent() ? '-dev.' + providers.gradleProperty('devBuild').get() : '')
         ndk { abiFilters providers.gradleProperty('abi').get() }
     }

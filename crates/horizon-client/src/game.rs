@@ -79,6 +79,7 @@ mod brute;
 mod mutant;
 mod horror;
 mod scepter;
+mod labs;
 mod progression;
 mod bundles;
 mod campfire;
@@ -3368,6 +3369,14 @@ impl Game<'_> {
                 .get(&s.item)
                 .is_some_and(|i| i.glider && (i.max_damage == 0 || s.damage + 1 < i.max_damage))
         })
+    }
+    /// Worn armor pieces whose id starts with `set`.
+    pub(crate) fn worn_pieces(&self, set: &str) -> usize {
+        self.armor
+            .iter()
+            .flatten()
+            .filter(|s| s.item.starts_with(set))
+            .count()
     }
     /// `LivingEntity.canFreeze`'s armor half: any worn piece in
     /// `freeze_immune_wearables`.
@@ -11348,6 +11357,9 @@ impl Game<'_> {
     fn attack(&mut self) -> bool {
         if self.spectator() {
             return false;
+        }
+        if self.scepter_tap() {
+            return true;
         }
         // A painting nearer than the targeted block and mob breaks instead.
         if let Some((i, d)) = self.painting_hit()

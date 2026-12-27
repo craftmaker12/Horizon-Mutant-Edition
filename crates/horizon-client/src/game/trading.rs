@@ -289,6 +289,7 @@ impl Game<'_> {
         if villager {
             session.reputation = self.villager_reputation(id);
             session.hero = self.hero_amplifier();
+            session.gear_discount = 0.03 * self.worn_pieces("mutant:emerald_") as f64;
             for seq in merchant::Session::sequences_needed(
                 &self.stations().trades,
                 &session.profession,

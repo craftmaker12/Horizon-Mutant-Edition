@@ -299,7 +299,14 @@ impl Game<'_> {
         let _ = self.destroy_block_dropping(pos);
     }
 
-    fn mutant_arrow(&mut self, from: [f64; 3], dir: [f64; 3], owner: Who, damage: f64) {
+    fn mutant_arrow(
+        &mut self,
+        from: [f64; 3],
+        dir: [f64; 3],
+        owner: Who,
+        damage: f64,
+        speed: f32,
+    ) {
         let mut arrow = Projectile::new(
             ProjectileKind::Arrow {
                 base_damage: damage,
@@ -312,7 +319,7 @@ impl Game<'_> {
         if owner == Who::Player {
             arrow.guest = self.lan_acting;
         }
-        arrow.shoot(&mut self.world.random, dir, 2.2, 1.0);
+        arrow.shoot(&mut self.world.random, dir, speed.into(), 1.0);
         self.add_projectile(arrow);
     }
 
@@ -325,7 +332,7 @@ impl Game<'_> {
                 dir[1],
                 dir[0] * sin + dir[2] * cos,
             ];
-            self.mutant_arrow(from, turned, owner, damage);
+            self.mutant_arrow(from, turned, owner, damage, 2.2);
         }
     }
 
@@ -505,7 +512,16 @@ impl Game<'_> {
             self.audio
                 .play("minecraft:entity.enderman.teleport", Some(from), 1.0, 0.8);
         } else {
-            self.fan(from, dir, Who::Player, 3.0);
+            // Three arrows, tight and fast.
+            for step in -1..=1 {
+                let (sin, cos) = (f64::from(step) * 0.09).sin_cos();
+                let turned = [
+                    dir[0] * cos - dir[2] * sin,
+                    dir[1],
+                    dir[0] * sin + dir[2] * cos,
+                ];
+                self.mutant_arrow(from, turned, Who::Player, 3.0, 3.4);
+            }
             self.audio
                 .play("minecraft:entity.arrow.shoot", Some(from), 1.0, 0.7);
         }
@@ -529,7 +545,7 @@ impl Game<'_> {
                     let above = [pos[0], pos[1] + 2.0, pos[2]];
                     self.spawn_item(ItemStack::new("minecraft:bone", 1), above, velocity, 20);
                 }
-                &[("mutant:ribcage_bow", 1)]
+                &[("mutant:ribcage_bow", 1), ("mutant:mutant_bone", 4)]
             }
             Kind::Creeper => &[
                 ("mutant:creeper_shard", 1),
@@ -538,6 +554,7 @@ impl Game<'_> {
             Kind::Enderman => &[("mutant:endersoul_hand", 1)],
             Kind::Warden => &[
                 ("mutant:echo_core", 1),
+                ("mutant:sculk_heart", 3),
                 ("minecraft:echo_shard", 3),
                 ("minecraft:sculk_catalyst", 1),
             ],

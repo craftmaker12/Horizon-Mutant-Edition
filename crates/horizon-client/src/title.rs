@@ -93,20 +93,46 @@ fn recover_issues(dir: &Path) -> [Option<crate::save::DatIssue>; 2] {
 /// `LogoRenderer.extractRenderState`: the logo's top 44 of 64 rows, then the
 /// edition banner's top 14 of 16 rows overlapping its bottom by 7.
 fn draw_logo(atlas: &HudAtlas, batch: &mut HudBatch, w: f32) {
-    batch.sprite_region(
+    let centre = (w / 2.0).floor();
+    // A dark band behind the name, fading out below.
+    for (i, alpha) in [170, 170, 170, 130, 90, 50].into_iter().enumerate() {
+        let y = 22.0 + i as f32 * 10.0;
+        batch.fill(atlas, 0.0, y, w, 10.0, rgba(6, 0, 10, alpha));
+    }
+    horror_line(atlas, batch, "HORIZON", [centre, 27.0], 4.0, [226, 232, 224]);
+    horror_line(
         atlas,
-        "gui/title/minecraft",
-        [(w / 2.0).floor() - 128.0, 30.0, 256.0, 44.0],
-        256.0,
-        64.0,
+        batch,
+        "MUTANT EDITION",
+        [centre, 60.0],
+        2.0,
+        [150, 236, 70],
     );
-    batch.sprite_region(
-        atlas,
-        crate::title_edition::SPRITE,
-        [(w / 2.0).floor() - 64.0, 30.0 + 44.0 - 7.0, 128.0, 14.0],
-        128.0,
-        16.0,
-    );
+}
+
+/// A line centred on `at`, scaled, over a blood red shadow.
+fn horror_line(
+    atlas: &HudAtlas,
+    batch: &mut HudBatch,
+    text: &str,
+    at: [f32; 2],
+    scale: f32,
+    [r, g, b]: [u8; 3],
+) {
+    let half = HudBatch::text_width(atlas, text) / 2.0;
+    for (offset, colour) in [
+        (1.0, rgba(120, 8, 20, 255)),
+        (0.0, rgba(r, g, b, 255)),
+    ] {
+        let start = batch.vertices.len();
+        batch.text(atlas, text, -half.floor(), 0.0, colour, false);
+        for v in &mut batch.vertices[start..] {
+            v.pos = [
+                at[0] + (v.pos[0] + offset) * scale,
+                at[1] + (v.pos[1] + offset) * scale,
+            ];
+        }
+    }
 }
 
 /// `OptimizeWorldScreen.DIMENSION_COLORS`.

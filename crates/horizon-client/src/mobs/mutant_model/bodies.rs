@@ -528,87 +528,80 @@ pub(super) fn web(p: &Pose) -> Bone {
     root
 }
 
-/// A crowned core of fire inside four armoured plates. `broken` of the plates
-/// are gone; the rest circle it.
+/// A tall blazing rod under a crowned blaze head, with four flame plates
+/// circling it at the corners. `broken` of the plates are gone.
 pub(super) fn wildfire(p: &Pose, broken: u8) -> Bone {
-    const CORE: u32 = 0xFF_B020;
-    const HOT: u32 = 0xFF_E860;
-    const EMBER: u32 = 0xFF_6A10;
-    const ROD: u32 = 0xE8_9820;
-    const PLATE: u32 = 0x5A_3A32;
-    const TRIM: u32 = 0xC8_8A2A;
-    const DARK: u32 = 0x24_1410;
-    let staggered = p.state == State::Staggered;
+    const TOP: u32 = 0xFF_F04A;
+    const GOLD: u32 = 0xFF_C81E;
+    const ORANGE: u32 = 0xF8_9A10;
+    const DEEP: u32 = 0xE0_6E0C;
+    const SKIN: u32 = 0x7A_4A18;
+    const CROWN: u32 = 0x2A_1C1E;
+    const RIM: u32 = 0x48_3234;
+    const RUBY: u32 = 0xE8_1420;
     let age = if p.dead { 0.0 } else { p.age };
+    let attacking = matches!(p.state, State::Volley | State::Slam);
     let spin = match p.state {
-        State::Volley => age * 0.35,
-        State::Slam => age * 0.5,
-        State::Staggered => age * 0.02,
-        _ => age * 0.12,
+        State::Volley => age * 0.22,
+        State::Slam => age * 0.4,
+        State::Staggered => age * 0.015,
+        _ => age * 0.06,
     };
-    let bob = if p.dead { 0.0 } else { (age * 0.1).sin() * 1.5 };
+    let bob = if p.dead { 0.0 } else { (age * 0.1).sin() * 1.2 };
     let mut root = Bone::default();
     let mut core = Bone::new(
         [0.0, bob, 0.0],
-        [if staggered { 0.35 } else { 0.0 }, 0.0, 0.0],
+        [
+            if p.state == State::Staggered {
+                0.3
+            } else {
+                0.0
+            },
+            0.0,
+            0.0,
+        ],
     );
-    // The head, its burning eyes and mouth.
-    core.cube([-6.0, -12.0, -6.0], [12.0, 12.0, 12.0], Mat::Glow, CORE)
-        .cube([-6.3, -12.3, -5.0], [12.6, 3.0, 11.3], Mat::Plate, PLATE)
-        .pair([1.4, -7.5, -6.3], [3.4, 2.0, 0.4], Mat::Cloth, DARK)
-        .pair([2.2, -7.2, -6.5], [1.8, 1.4, 0.3], Mat::Glow, HOT)
-        .cube([-2.5, -3.5, -6.3], [5.0, 1.4, 0.4], Mat::Cloth, DARK);
-    // The crown: a band, a tall front spike and its lesser neighbours.
-    core.cube([-7.0, -15.0, -7.0], [14.0, 3.0, 14.0], Mat::Plate, TRIM)
-        .cube([-1.2, -22.0, -7.2], [2.4, 7.0, 2.4], Mat::Plate, TRIM)
-        .pair([4.8, -20.0, -7.2], [2.2, 5.0, 2.2], Mat::Plate, TRIM)
-        .pair([4.8, -19.0, 5.0], [2.2, 4.0, 2.2], Mat::Plate, TRIM)
-        .cube([-1.0, -18.5, -7.6], [2.0, 2.0, 0.6], Mat::Glow, EMBER);
-    // The molten spine under the head.
-    core.cube([-3.0, 1.0, -3.0], [6.0, 8.0, 6.0], Mat::Glow, EMBER)
-        .cube([-2.0, 10.0, -2.0], [4.0, 5.0, 4.0], Mat::Glow, CORE)
-        .cube([-1.0, 16.0, -1.0], [2.0, 3.0, 2.0], Mat::Glow, HOT);
-    // Flame licks, flickering out of step.
-    for i in 0..6 {
-        let a = i as f32 * std::f32::consts::TAU / 6.0 - age * 0.09;
-        let flick = (age * 0.6 + i as f32 * 2.1).sin();
-        let mut lick = Bone::new(
-            [a.cos() * 6.0, 4.0 + flick * 3.0, a.sin() * 6.0],
-            [0.0, -a, 0.0],
-        );
-        lick.cube(
-            [-0.8, -2.0 - flick, -0.8],
-            [1.6, 4.0 + flick * 2.0, 1.6],
-            Mat::Glow,
-            if i % 2 == 0 { HOT } else { EMBER },
-        );
-        core.add(lick);
-    }
-    // Four blaze rods turning against the plates.
-    for i in 0..4 {
-        let a = -spin * 1.6 + i as f32 * std::f32::consts::FRAC_PI_2;
-        let y = 10.0 + (age * 0.25 + i as f32 * 1.7).sin() * 1.5;
-        let mut rod = Bone::new([a.cos() * 8.0, y, a.sin() * 8.0], [0.0; 3]);
-        rod.cube([-1.0, -4.0, -1.0], [2.0, 10.0, 2.0], Mat::Glow, ROD);
-        core.add(rod);
-    }
+    // The central rod, hotter at the top.
+    core.cube([-2.5, -2.0, -2.5], [5.0, 8.0, 5.0], Mat::Glow, GOLD)
+        .cube([-2.5, 6.0, -2.5], [5.0, 8.0, 5.0], Mat::Glow, ORANGE)
+        .cube([-2.5, 14.0, -2.5], [5.0, 9.0, 5.0], Mat::Glow, DEEP);
+    // The head: bright on top, a dark face under the crown.
+    core.cube([-6.0, -18.0, -6.0], [12.0, 5.0, 12.0], Mat::Glow, TOP)
+        .cube([-6.0, -7.0, -6.0], [12.0, 5.0, 12.0], Mat::Skin, SKIN)
+        .pair([1.4, -6.5, -6.2], [3.2, 1.8, 0.3], Mat::Glow, TOP)
+        .cube([-2.0, -3.8, -6.2], [4.0, 1.0, 0.3], Mat::Cloth, CROWN);
+    // The obsidian crown, its corner posts and the ruby.
+    core.cube([-6.8, -13.0, -6.8], [13.6, 6.0, 13.6], Mat::Plate, CROWN)
+        .cube([-7.1, -8.0, -7.1], [14.2, 1.6, 14.2], Mat::Plate, RIM)
+        .pair([4.6, -16.0, -7.0], [2.4, 3.0, 2.4], Mat::Plate, CROWN)
+        .pair([4.6, -16.0, 4.6], [2.4, 3.0, 2.4], Mat::Plate, CROWN)
+        .cube([-2.4, -14.0, -7.3], [4.8, 1.0, 0.8], Mat::Plate, RIM)
+        .cube([-1.6, -12.0, -7.4], [3.2, 3.2, 0.8], Mat::Glow, RUBY);
     root.add(core);
-    // The plates, each on its own arm: a turn about the middle, then a tilt.
+    // Front-left, front-right, back-left and back-right. Each plate hangs
+    // from its top edge well outside the head, and leans out to attack.
+    let tilt = if p.dead {
+        -0.5
+    } else if attacking {
+        -0.42
+    } else {
+        -0.07 - (age * 0.08).sin() * 0.03
+    };
     for i in broken.min(4)..4 {
-        let a = spin + f32::from(i) * std::f32::consts::FRAC_PI_2;
-        let reach = if p.state == State::Slam { 18.0 } else { 15.0 };
-        let mut arm = Bone::new([0.0, 2.0 + bob, 0.0], [0.0, a, 0.0]);
-        let mut plate = Bone::new(
-            [0.0, 0.0, -reach],
-            [if p.dead { 0.5 } else { -0.12 }, 0.0, 0.0],
-        );
+        let a = spin + (f32::from(i) + 0.5) * std::f32::consts::FRAC_PI_2;
+        let mut arm = Bone::new([0.0, -6.0 + bob, 0.0], [0.0, a, 0.0]);
+        let mut plate = Bone::new([0.0, 0.0, -13.5], [tilt, 0.0, 0.0]);
+        for (y, h, rgb) in [
+            (0.0, 6.0, TOP),
+            (6.0, 7.0, GOLD),
+            (13.0, 7.0, ORANGE),
+            (20.0, 8.0, DEEP),
+        ] {
+            plate.cube([-5.5, y, -1.25], [11.0, h, 2.5], Mat::Glow, rgb);
+        }
         plate
-            .cube([-6.0, -10.0, -1.5], [12.0, 20.0, 3.0], Mat::Plate, PLATE)
-            .cube([-6.6, -11.0, -2.0], [13.2, 2.0, 4.0], Mat::Plate, TRIM)
-            .cube([-6.6, 9.0, -2.0], [13.2, 2.0, 4.0], Mat::Plate, TRIM)
-            .cube([-1.0, -8.0, -2.1], [2.0, 16.0, 0.8], Mat::Plate, TRIM)
-            .cube([-2.0, -2.0, -2.6], [4.0, 4.0, 1.2], Mat::Glow, EMBER)
-            .cube([-3.5, 11.0, -1.0], [7.0, 3.0, 2.0], Mat::Plate, PLATE);
+            .cube([-3.5, 9.0, -1.4], [2.0, 5.0, 0.4], Mat::Glow, TOP)
+            .cube([1.5, 18.0, -1.4], [2.0, 6.0, 0.4], Mat::Glow, GOLD);
         arm.add(plate);
         root.add(arm);
     }

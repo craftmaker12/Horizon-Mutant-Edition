@@ -1,0 +1,18 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:lab_note_1",
+    "minecraft:item_name": {
+      "translate": "item.mutant.lab_note_1"
+    },
+    "minecraft:lore": [
+      {
+        "text": "Day 41. Subject B no longer fits its cell."
+      },
+      {
+        "text": "It learned to open the iron door."
+      }
+    ]
+  },
+  "max_stack_size": 16
+}

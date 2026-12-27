@@ -2042,6 +2042,12 @@ impl Game<'_> {
             self.feedback(Text::translate("commands.summon.success", &[name]));
             return Ok(1);
         }
+        if short == "mutant_lab" {
+            let [x, y, z] = pos.map(|v| v.floor() as i32);
+            self.build_mutant_lab([x, y, z]);
+            self.feedback(Text::literal("A Ruined Mutant Lab rises here."));
+            return Ok(1);
+        }
         if short == "mutant_brute" {
             let name = Text::literal(horizon_client::mobs::brute::NAME);
             if !self.summon_brute(pos) {

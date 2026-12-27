@@ -332,12 +332,12 @@ pub(super) fn spider_pig(
             friendly: tamed,
         };
         act(m, spit, events);
-    } else if distance > 2.5 && distance < 8.0 && m.on_ground && m.age >= m.extra.mutant.heavy_ready
+    } else if distance > 3.0 && distance < 8.0 && m.on_ground && m.age >= m.extra.mutant.heavy_ready
     {
         m.extra.mutant.heavy_ready = m.age + 100;
         *velocity = leap_velocity(m.position, target);
         sound(m, "entity.pig.hurt", 0.7, events);
-    } else if distance < 1.9 && m.age >= m.extra.mutant.aux_ready {
+    } else if distance < 2.5 && m.age >= m.extra.mutant.aux_ready {
         m.extra.mutant.aux_ready = m.age + 25;
         sound(m, "entity.spider.hurt", 0.8, events);
         if tamed {
@@ -352,14 +352,14 @@ pub(super) fn spider_pig(
             );
         } else {
             let bite = Action::Strike {
-                radius: 2.2,
+                radius: 2.9,
                 damage: 4.0,
                 push: 0.6,
                 lift: 0.2,
             };
             act(m, bite, events);
         }
-    } else if distance > 1.4 && m.on_ground {
+    } else if distance > 1.8 && m.on_ground {
         walk(m, tactics, w, target, speed, velocity);
     }
     climb(m, velocity);

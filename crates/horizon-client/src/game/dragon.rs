@@ -29,7 +29,10 @@ use horizon_world::nbt::Tag;
 pub(super) const SPECIAL: u32 = u32::MAX - 4096;
 const CRYSTAL_IDS: u32 = SPECIAL + 16;
 const FIGHT_FILE: &str = "data/minecraft/ender_dragon_fight.dat";
-const MAX_HEALTH: f32 = 200.0;
+/// The Mutant Ender Dragon's health.
+const MAX_HEALTH: f32 = 500.0;
+/// Ticks between its calls for minions.
+const SUMMON_EVERY: i32 = 400;
 /// `Mob.getAmbientSoundInterval`.
 const AMBIENT_INTERVAL: i32 = 80;
 
@@ -2020,6 +2023,7 @@ impl Game<'_> {
         }
         self.place_dragon_parts();
         self.dragon_contacts();
+        self.dragon_minions();
         // The chunks the dragon passes through re-save their entity lists.
         if let Some(d) = &self.dragon {
             for p in [d.previous, d.position] {
@@ -2028,6 +2032,61 @@ impl Game<'_> {
                     .insert((p.x.floor() as i32 >> 4, p.z.floor() as i32 >> 4));
             }
         }
+    }
+    /// Now and then it calls the void: two shadows, an enderman and a boulder
+    /// hurled at a player.
+    fn dragon_minions(&mut self) {
+        let due = self
+            .dragon
+            .as_ref()
+            .is_some_and(|d| d.alive() && !d.down() && d.ticks % SUMMON_EVERY == SUMMON_EVERY / 2);
+        if !due || self.ui.difficulty == 0 {
+            return;
+        }
+        let Some(target) = self
+            .fight_players()
+            .iter()
+            .find(|p| p.alive && !p.creative && !p.spectator)
+            .map(|p| p.position)
+        else {
+            return;
+        };
+        use horizon_client::mobs::mutant::{self, Kind};
+        let around = self
+            .mobs
+            .iter()
+            .filter(|m| m.alive() && mutant::kind_of(m) == Some(Kind::Shadow))
+            .count();
+        if around < 4 {
+            for dx in [3.0, -3.0] {
+                self.summon_mutant(Kind::Shadow, [target.x + dx, target.y, target.z + 2.0]);
+            }
+        }
+        let endermen = self
+            .mobs
+            .iter()
+            .filter(|m| {
+                m.alive()
+                    && m.species() == horizon_client::mobs::Species::Enderman
+                    && m.position.distance_squared(target) < 400.0
+            })
+            .count();
+        if endermen < 6 {
+            self.spawn_mob_spawned("enderman", [target.x, target.y, target.z - 4.0]);
+        }
+        let from = [target.x + 8.0, target.y + 12.0, target.z + 8.0];
+        if let Some(id) = self.summon_mutant(Kind::Boulder, from)
+            && let Some(m) = self.mobs.iter_mut().find(|m| m.id == id)
+        {
+            m.extra.mutant.flight =
+                mutant::throw_velocity(from, [target.x, target.y, target.z]);
+        }
+        self.audio.play(
+            "minecraft:entity.ender_dragon.growl",
+            Some([target.x, target.y, target.z]),
+            3.0,
+            0.5,
+        );
     }
     /// The part positions from the yaw and the flight history.
     fn place_dragon_parts(&mut self) {
@@ -2226,7 +2285,29 @@ impl Game<'_> {
             }
             self.dragon = None;
             self.dragon_killed();
+            self.drop_dragon_heart();
         }
+    }
+    /// The heart falls at a player's feet: at the podium it would drop into
+    /// the exit portal.
+    fn drop_dragon_heart(&mut self) {
+        const HEART: &str = "mutant:mutant_dragon_heart";
+        if !self.ui.rules.bool("mob_drops") || self.items().get(HEART).is_none() {
+            return;
+        }
+        let at = self
+            .fight_players()
+            .iter()
+            .find(|p| p.alive && !p.spectator)
+            .map_or_else(
+                || {
+                    let top = self.podium_top();
+                    [top.x + 4.0, top.y + 3.0, top.z]
+                },
+                |p| [p.position.x, p.position.y + 0.5, p.position.z],
+            );
+        let stack = horizon_client::items::ItemStack::new(HEART, 1);
+        self.spawn_item(stack, at, super::dispenser::new_item_motion(), 10);
     }
     /// `EnderDragonFight.setDragonKilled`.
     fn dragon_killed(&mut self) {
@@ -2274,14 +2355,18 @@ impl Game<'_> {
             1.0,
         );
         // assignDirectionalMovement: the direction times the acceleration power 0.1.
-        let velocity = Vec3::new(v.x * 0.1, v.y * 0.1, v.z * 0.1);
-        self.dragon_fireballs.push(DragonFireball {
-            id: 0,
-            position: at,
-            previous: at,
-            velocity,
-            age: 0,
-        });
+        // Three void meteors, fanned.
+        for turn in [-0.14_f64, 0.0, 0.14] {
+            let (sin, cos) = turn.sin_cos();
+            let (x, z) = (v.x * cos - v.z * sin, v.x * sin + v.z * cos);
+            self.dragon_fireballs.push(DragonFireball {
+                id: 0,
+                position: at,
+                previous: at,
+                velocity: Vec3::new(x * 0.1, v.y * 0.1, z * 0.1),
+                age: 0,
+            });
+        }
     }
     /// `DragonFireball` (an AbstractHurtingProjectile): accelerating by its
     /// power, bursting into dragon's breath on impact.
@@ -2294,6 +2379,7 @@ impl Game<'_> {
             .filter(|p| p.alive && !p.spectator)
             .map(|p| p.bounds)
             .collect();
+        let mut impacts = Vec::new();
         balls.retain_mut(|b| {
             b.previous = b.position;
             b.age += 1;
@@ -2333,6 +2419,7 @@ impl Game<'_> {
                 });
                 // DragonFireball.onHit: level event 2006 (the burst of dragon
                 // breath and the explosion sound) at its block position.
+                impacts.push([next.x, next.y, next.z]);
                 self.level_event_at(
                     2006,
                     [
@@ -2353,6 +2440,14 @@ impl Game<'_> {
             true
         });
         self.dragon_fireballs.append(&mut balls);
+        for at in impacts {
+            // A meteor's blast hurts and throws, and leaves the island whole.
+            if let Err(error) =
+                self.server_explode(at, 2.0, super::explosion::BlockInteraction::Keep, false)
+            {
+                log::warn!("Void meteor failed: {error}");
+            }
+        }
         self.tick_breath();
     }
     /// The dragon's breath clouds (`AreaEffectCloud` with instant damage at
@@ -2462,7 +2557,7 @@ impl Game<'_> {
     /// death message.
     fn note_dragon_attacker(&mut self, damage_type: &str) {
         if let Some(id) = self.dragon.as_ref().map(|d| d.id) {
-            let name = Text::translate("entity.minecraft.ender_dragon", &[]);
+            let name = Text::literal("Mutant Ender Dragon");
             self.note_named_attacker(damage_type, id, name);
         } else if damage_type == "minecraft:indirect_magic" {
             let name = Text::translate("entity.minecraft.area_effect_cloud", &[]);
@@ -2732,6 +2827,15 @@ impl Game<'_> {
         };
         let overlay = u32::from(d.hurt_time > 0);
         horizon_client::mobs::render::draw(model, base, &poses, skin, color, light, overlay, out);
+        // The mutant's horns, spines and wing blades, on the same joints.
+        if let Some(plate) = sprite("mutant:item/mat_plate") {
+            let armor = horizon_client::mobs::mutant_model::dragon_armor(model);
+            // Colours are 0xAABBGGRR: a dark violet, fading with the body.
+            let tint = color & 0xFF00_0000 | 0x00C8_3C8A;
+            horizon_client::mobs::render::draw(
+                &armor, base, &poses, plate, tint, light, overlay, out,
+            );
+        }
         // RenderTypes.eyes: the glowing eyes, added on top.
         let mut eye_quads = Vec::new();
         horizon_client::mobs::render::draw(

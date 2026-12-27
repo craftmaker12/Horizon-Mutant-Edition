@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " BT",
+    "B T",
+    " BT"
+  ],
+  "key": {
+    "B": "mutant:mutant_bone",
+    "T": "minecraft:string"
+  },
+  "result": {
+    "id": "mutant:ribcage_bow"
+  }
+}

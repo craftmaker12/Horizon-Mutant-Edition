@@ -1,0 +1,45 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:emerald_chestplate",
+    "minecraft:item_name": {
+      "translate": "item.mutant.emerald_chestplate"
+    },
+    "minecraft:max_damage": 384,
+    "minecraft:damage": 0,
+    "minecraft:equippable": {
+      "slot": "chest",
+      "asset_id": "mutant:emerald"
+    },
+    "minecraft:enchantable": {
+      "value": 14
+    },
+    "minecraft:repairable": {
+      "items": "minecraft:emerald"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "mutant:emerald_chestplate_armor",
+        "amount": 7,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "mutant:emerald_chestplate_armor_toughness",
+        "amount": 1.0,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:luck",
+        "id": "mutant:emerald_chestplate_luck",
+        "amount": 0.25,
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ]
+  },
+  "max_stack_size": 1
+}

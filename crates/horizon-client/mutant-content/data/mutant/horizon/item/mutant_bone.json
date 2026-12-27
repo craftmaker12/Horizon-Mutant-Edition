@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:mutant_bone",
+    "minecraft:item_name": {
+      "translate": "item.mutant.mutant_bone"
+    }
+  },
+  "max_stack_size": 64,
+  "rarity": "rare"
+}

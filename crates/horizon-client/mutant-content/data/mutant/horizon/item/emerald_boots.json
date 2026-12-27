@@ -1,0 +1,45 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:emerald_boots",
+    "minecraft:item_name": {
+      "translate": "item.mutant.emerald_boots"
+    },
+    "minecraft:max_damage": 312,
+    "minecraft:damage": 0,
+    "minecraft:equippable": {
+      "slot": "feet",
+      "asset_id": "mutant:emerald"
+    },
+    "minecraft:enchantable": {
+      "value": 14
+    },
+    "minecraft:repairable": {
+      "items": "minecraft:emerald"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "mutant:emerald_boots_armor",
+        "amount": 2,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "mutant:emerald_boots_armor_toughness",
+        "amount": 1.0,
+        "operation": "add_value",
+        "slot": "feet"
+      },
+      {
+        "type": "minecraft:luck",
+        "id": "mutant:emerald_boots_luck",
+        "amount": 0.25,
+        "operation": "add_value",
+        "slot": "feet"
+      }
+    ]
+  },
+  "max_stack_size": 1
+}

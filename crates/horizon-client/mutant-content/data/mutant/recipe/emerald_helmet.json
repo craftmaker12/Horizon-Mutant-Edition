@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "EEE",
+    "E E"
+  ],
+  "key": {
+    "E": "minecraft:emerald"
+  },
+  "result": {
+    "id": "mutant:emerald_helmet"
+  }
+}

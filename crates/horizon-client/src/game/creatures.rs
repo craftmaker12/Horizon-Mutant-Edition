@@ -843,6 +843,7 @@ impl Game<'_> {
             }
             self.world.chunks.remove_fresh(&key);
             self.spawn_generation_creatures(key.0, key.1);
+            self.maybe_build_mutant_lab(key.0, key.1);
         }
     }
     /// Advance every mob one tick, then apply their events.
@@ -3178,6 +3179,12 @@ impl Game<'_> {
                 .damage_tags
                 .get("minecraft:is_projectile")
                 .is_some_and(|t| t.contains(damage_type));
+        // Sculk Titan armor muffles the boom: a fifth for each piece.
+        let amount = if damage_type == "minecraft:sonic_boom" {
+            amount * (1.0 - 0.2 * self.worn_pieces("mutant:sculk_titan_") as f32)
+        } else {
+            amount
+        };
         let blocking = self.player_blocking(from, damage_type, false);
         let raised = blocking.is_some();
         // Melee: the attacker stands at `from` (another player's hit has no mob behind it).

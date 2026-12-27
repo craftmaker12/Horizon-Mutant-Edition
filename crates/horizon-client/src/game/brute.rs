@@ -186,6 +186,10 @@ impl Game<'_> {
             self.mob_hits_mob(id, SLAM_DAMAGE, Damage::player(at));
             if let Some(m) = self.mobs.iter_mut().find(|m| m.id == id) {
                 m.velocity.y += SLAM_LIFT;
+                let (dx, dz) = (m.position.x - from.x, m.position.z - from.z);
+                let length = dx.hypot(dz).max(0.1);
+                m.velocity.x += dx / length * 1.1;
+                m.velocity.z += dz / length * 1.1;
                 m.on_ground = false;
             }
         }
@@ -202,6 +206,9 @@ impl Game<'_> {
         }
         let flesh = 4 + self.world.random.next_int_bound(5).unwrap_or(0) as u32;
         let mut stacks = vec![ItemStack::new("minecraft:rotten_flesh", flesh as _)];
+        if self.items().get("mutant:brute_remains").is_some() {
+            stacks.push(ItemStack::new("mutant:brute_remains", 3));
+        }
         if self.items().get("mutant:hulk_hammer").is_some() {
             stacks.push(ItemStack::new("mutant:hulk_hammer", 1));
         }

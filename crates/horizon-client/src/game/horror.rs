@@ -38,6 +38,37 @@ impl Game<'_> {
             0.0
         };
         self.horror += (target - self.horror).clamp(-FADE, FADE);
+        self.tick_night_dread();
+    }
+
+    /// Any survival night in the Overworld: now and then, something is heard
+    /// close by. About once a minute, quiet and low.
+    fn tick_night_dread(&mut self) {
+        const CUES: [(&str, f32); 6] = [
+            ("minecraft:ambient.cave", 0.8),
+            ("minecraft:entity.warden.nearby_close", 0.6),
+            ("minecraft:entity.enderman.stare", 0.5),
+            ("minecraft:entity.zombie.ambient", 0.5),
+            ("minecraft:entity.wither.ambient", 0.5),
+            ("minecraft:block.sculk_shrieker.shriek", 0.6),
+        ];
+        let time = self.world.day_time.rem_euclid(24000);
+        if self.dim != Dim::Overworld
+            || self.creative
+            || self.ui.difficulty == 0
+            || !(13500..=22500).contains(&time)
+            || self.world.random.next_int_bound(1200).unwrap_or(1) != 0
+        {
+            return;
+        }
+        let Some(p) = self.player.as_ref().map(|p| p.position) else {
+            return;
+        };
+        let angle = self.world.random.next_double() * std::f64::consts::TAU;
+        let at = [p.x + angle.cos() * 9.0, p.y + 1.0, p.z + angle.sin() * 9.0];
+        let cue = self.world.random.next_int_bound(6).unwrap_or(0) as usize;
+        let (name, pitch) = CUES[cue % 6];
+        self.audio.play(name, Some(at), 0.6, pitch);
     }
 
     /// Darkens the sky and pulls the fog in; costs nothing on the GPU.

@@ -1,0 +1,18 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:lab_note_2",
+    "minecraft:item_name": {
+      "translate": "item.mutant.lab_note_2"
+    },
+    "minecraft:lore": [
+      {
+        "text": "The skeleton keeps counting its own ribs."
+      },
+      {
+        "text": "Three arrows at once. Never stand still."
+      }
+    ]
+  },
+  "max_stack_size": 16
+}

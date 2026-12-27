@@ -25,6 +25,25 @@
     "mutant:ancient_scepter",
     "mutant:wildfire_spawn_egg",
     "mutant:wildfire_crown",
-    "mutant:blazing_core"
+    "mutant:blazing_core",
+    "mutant:emerald_helmet",
+    "mutant:emerald_chestplate",
+    "mutant:emerald_leggings",
+    "mutant:emerald_boots",
+    "mutant:emerald_sword",
+    "mutant:emerald_pickaxe",
+    "mutant:emerald_axe",
+    "mutant:emerald_shovel",
+    "mutant:sculk_titan_helmet",
+    "mutant:sculk_titan_chestplate",
+    "mutant:sculk_titan_leggings",
+    "mutant:sculk_titan_boots",
+    "mutant:brute_remains",
+    "mutant:mutant_bone",
+    "mutant:sculk_heart",
+    "mutant:mutant_dragon_heart",
+    "mutant:lab_note_1",
+    "mutant:lab_note_2",
+    "mutant:lab_note_3"
   ]
 }

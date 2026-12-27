@@ -1,0 +1,56 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:sculk_titan_chestplate",
+    "minecraft:item_name": {
+      "translate": "item.mutant.sculk_titan_chestplate"
+    },
+    "minecraft:max_damage": 720,
+    "minecraft:damage": 0,
+    "minecraft:equippable": {
+      "slot": "chest",
+      "asset_id": "mutant:sculk_titan"
+    },
+    "minecraft:enchantable": {
+      "value": 18
+    },
+    "minecraft:repairable": {
+      "items": "mutant:sculk_heart"
+    },
+    "minecraft:damage_resistant": {
+      "types": "#minecraft:is_fire"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "mutant:sculk_titan_chestplate_armor",
+        "amount": 9,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "mutant:sculk_titan_chestplate_armor_toughness",
+        "amount": 4.0,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "id": "mutant:sculk_titan_chestplate_knockback_resistance",
+        "amount": 0.2,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:max_health",
+        "id": "mutant:sculk_titan_chestplate_max_health",
+        "amount": 2.0,
+        "operation": "add_value",
+        "slot": "chest"
+      }
+    ]
+  },
+  "max_stack_size": 1,
+  "rarity": "epic"
+}

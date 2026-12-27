@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "OSO",
+    "O O",
+    "O O"
+  ],
+  "key": {
+    "S": [
+      "mutant:sculk_heart",
+      "mutant:echo_core"
+    ],
+    "O": "minecraft:obsidian"
+  },
+  "result": {
+    "id": "mutant:sculk_titan_leggings"
+  }
+}

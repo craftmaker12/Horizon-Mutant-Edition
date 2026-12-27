@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "RRR",
+    " S ",
+    " S "
+  ],
+  "key": {
+    "R": "mutant:brute_remains",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "mutant:hulk_hammer"
+  }
+}

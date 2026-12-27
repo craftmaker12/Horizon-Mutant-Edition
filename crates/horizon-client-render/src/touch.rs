@@ -66,6 +66,11 @@ pub fn item_uses_on_tap(item: &str) -> bool {
                 | "mutant:endersoul_hand"
                 | "mutant:mutant_tracker"
                 | "mutant:hulk_hammer"
+                | "mutant:ancient_scepter"
+                | "mutant:wildfire_spawn_egg"
+                | "mutant:spider_pig_spawn_egg"
+                | "mutant:mutant_warden_spawn_egg"
+                | "mutant:mutant_wither_spawn_egg"
         )
         || item
             .strip_prefix("minecraft:")

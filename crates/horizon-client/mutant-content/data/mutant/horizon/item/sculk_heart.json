@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:sculk_heart",
+    "minecraft:item_name": {
+      "translate": "item.mutant.sculk_heart"
+    }
+  },
+  "max_stack_size": 64,
+  "rarity": "epic"
+}
