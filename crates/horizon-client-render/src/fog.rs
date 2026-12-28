@@ -160,19 +160,12 @@ pub fn fog_type(world: &World, facts: &BlockFacts, camera: [f64; 3], forward: [f
     ];
     let ahead_b = block(ahead);
     for (p, b, cached) in [
-        (
-            ahead,
-            ahead_b,
-            (ahead_b == cam_b).then_some((cam_state, cam_fluid)),
-        ),
+        (ahead, ahead_b, (ahead_b == cam_b).then_some((cam_state, cam_fluid))),
         (camera, cam_b, Some((cam_state, cam_fluid))),
     ] {
         let (state, fluid) = match cached {
             Some(c) => c,
-            None => (
-                world.block(b[0], b[1], b[2]),
-                camera_fluid_height(world, facts, b),
-            ),
+            None => (world.block(b[0], b[1], b[2]), camera_fluid_height(world, facts, b)),
         };
         match fluid {
             Some((Fluid::Lava, h)) if p[1] <= f64::from(b[1]) + h => return FogType::Lava,

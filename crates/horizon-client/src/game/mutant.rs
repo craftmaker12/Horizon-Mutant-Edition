@@ -311,7 +311,14 @@ impl Game<'_> {
         let _ = self.destroy_block_dropping(pos);
     }
 
-    fn mutant_arrow(&mut self, from: [f64; 3], dir: [f64; 3], owner: Who, damage: f64, speed: f32) {
+    fn mutant_arrow(
+        &mut self,
+        from: [f64; 3],
+        dir: [f64; 3],
+        owner: Who,
+        damage: f64,
+        speed: f32,
+    ) {
         let mut arrow = Projectile::new(
             ProjectileKind::Arrow {
                 base_damage: damage,

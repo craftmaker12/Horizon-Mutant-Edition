@@ -656,16 +656,7 @@ impl TouchControls {
                 let rect = [nx * w, ny * h, nw * w, nh * h];
                 let held = Self::button(control).is_some_and(|bt| state.held(bt));
                 let toggled = (self.latched_controls & (1 << (control as u16))) != 0;
-                draw_goy_static_button(
-                    b,
-                    a,
-                    rect,
-                    &p,
-                    self.settings.control_label(control),
-                    held,
-                    toggled,
-                    opacity,
-                );
+                draw_goy_static_button(b, a, rect, &p, self.settings.control_label(control), held, toggled, opacity);
                 continue;
             }
             if control == Control::Move
@@ -1610,9 +1601,7 @@ fn bedrock_sprite(a: &HudAtlas, name: &str, pressed: bool) -> Option<crate::hud:
         }
     }
     if pressed {
-        a.sprites
-            .get(&format!("gui/bedrock/{name}_pressed"))
-            .copied()
+        a.sprites.get(&format!("gui/bedrock/{name}_pressed")).copied()
     } else {
         a.sprites.get(&format!("gui/bedrock/{name}")).copied()
     }
@@ -1962,6 +1951,7 @@ pub fn draw_goy_static_button(
                 let b0 = scale_pt(pts[i], sm + t);
                 let b1 = scale_pt(pts[(i + 1) % n], sm + t);
                 b.quad([a0, b0, b1, a1], uv, stroke_c);
+
             }
         }
     };
@@ -2247,7 +2237,14 @@ fn region_rect(
     control_quad(b, a, x, y, w, h, r, color);
 }
 
-fn region(b: &mut HudBatch, a: &HudAtlas, name: &str, src: [f32; 4], dst: [f32; 4], color: u32) {
+fn region(
+    b: &mut HudBatch,
+    a: &HudAtlas,
+    name: &str,
+    src: [f32; 4],
+    dst: [f32; 4],
+    color: u32,
+) {
     if let Some(r) = bedrock_sprite(a, name, false) {
         region_rect(b, a, r, src, dst, color);
     }

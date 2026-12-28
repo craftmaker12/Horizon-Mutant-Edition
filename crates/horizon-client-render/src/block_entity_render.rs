@@ -1947,7 +1947,8 @@ impl BlockEntityRenderer {
                     return;
                 };
                 if world_chests {
-                    let vertices = &self.lecterns[usize::from(scene.nether)][*y_rot as usize / 90];
+                    let vertices =
+                        &self.lecterns[usize::from(scene.nether)][*y_rot as usize / 90];
                     if !vertices.is_empty() {
                         emit_cached(vertices, base.w_axis.truncate(), paint, out);
                         return;

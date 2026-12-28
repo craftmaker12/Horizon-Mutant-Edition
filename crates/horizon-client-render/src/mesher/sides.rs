@@ -362,22 +362,10 @@ fn partition_safe_classified(
             let u = (axis + 1) % 3;
             let v = (axis + 2) % 3;
             let rect = [
-                q[0].pos[u]
-                    .min(q[1].pos[u])
-                    .min(q[2].pos[u])
-                    .min(q[3].pos[u]),
-                q[0].pos[v]
-                    .min(q[1].pos[v])
-                    .min(q[2].pos[v])
-                    .min(q[3].pos[v]),
-                q[0].pos[u]
-                    .max(q[1].pos[u])
-                    .max(q[2].pos[u])
-                    .max(q[3].pos[u]),
-                q[0].pos[v]
-                    .max(q[1].pos[v])
-                    .max(q[2].pos[v])
-                    .max(q[3].pos[v]),
+                q[0].pos[u].min(q[1].pos[u]).min(q[2].pos[u]).min(q[3].pos[u]),
+                q[0].pos[v].min(q[1].pos[v]).min(q[2].pos[v]).min(q[3].pos[v]),
+                q[0].pos[u].max(q[1].pos[u]).max(q[2].pos[u]).max(q[3].pos[u]),
+                q[0].pos[v].max(q[1].pos[v]).max(q[2].pos[v]).max(q[3].pos[v]),
             ];
             scratch.cutouts.entry(key).or_default().push(rect);
             seen_axis_cutout = true;
@@ -390,22 +378,10 @@ fn partition_safe_classified(
                 let u = (axis + 1) % 3;
                 let v = (axis + 2) % 3;
                 let rect = [
-                    q[0].pos[u]
-                        .min(q[1].pos[u])
-                        .min(q[2].pos[u])
-                        .min(q[3].pos[u]),
-                    q[0].pos[v]
-                        .min(q[1].pos[v])
-                        .min(q[2].pos[v])
-                        .min(q[3].pos[v]),
-                    q[0].pos[u]
-                        .max(q[1].pos[u])
-                        .max(q[2].pos[u])
-                        .max(q[3].pos[u]),
-                    q[0].pos[v]
-                        .max(q[1].pos[v])
-                        .max(q[2].pos[v])
-                        .max(q[3].pos[v]),
+                    q[0].pos[u].min(q[1].pos[u]).min(q[2].pos[u]).min(q[3].pos[u]),
+                    q[0].pos[v].min(q[1].pos[v]).min(q[2].pos[v]).min(q[3].pos[v]),
+                    q[0].pos[u].max(q[1].pos[u]).max(q[2].pos[u]).max(q[3].pos[u]),
+                    q[0].pos[v].max(q[1].pos[v]).max(q[2].pos[v]).max(q[3].pos[v]),
                 ];
                 for a in previous {
                     comparisons += 1;
@@ -501,10 +477,7 @@ fn sort_parts_classified(
             }
         }
         // Copy back in-place so `solid` keeps its `MeshPool`-recycled heap capacity.
-        solid
-            .as_chunks_mut::<4>()
-            .0
-            .copy_from_slice(&scratch.sorted);
+        solid.as_chunks_mut::<4>().0.copy_from_slice(&scratch.sorted);
     }
     Sides {
         ends: slot_ends,
@@ -580,10 +553,7 @@ fn sort_legacy_classified(
             }
         }
         // Copy back in-place so `solid` keeps its `MeshPool`-recycled heap capacity.
-        solid
-            .as_chunks_mut::<4>()
-            .0
-            .copy_from_slice(&scratch.sorted);
+        solid.as_chunks_mut::<4>().0.copy_from_slice(&scratch.sorted);
     }
     Sides {
         ends: std::array::from_fn(|i| ends[i / 2]),

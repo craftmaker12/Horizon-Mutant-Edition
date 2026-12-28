@@ -264,10 +264,7 @@ pub(super) fn content_root(
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
     let disabled = horizon_client::mod_list::ModList::load(&here).disabled;
     let mut native = Vec::new();
-    if let Some(exe_dir) = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|p| p.to_owned()))
-    {
+    if let Some(exe_dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_owned())) {
         native.extend(horizon_mods::find(&exe_dir.join("native-content")));
     }
     if let Some(lib_dir) = std::env::var_os("HORIZON_GAME_LIBRARY")
@@ -297,9 +294,7 @@ pub(super) fn content_root(
     for extra_dir in [
         here.join(mod_list::DIR),
         horizon_client::logging::private_home().join(mod_list::DIR),
-        std::env::current_dir()
-            .unwrap_or_default()
-            .join(mod_list::DIR),
+        std::env::current_dir().unwrap_or_default().join(mod_list::DIR),
     ] {
         for found in horizon_mods::find(&extra_dir) {
             if !paths.contains(&found) {
@@ -335,7 +330,8 @@ pub(super) fn content_root(
         let on = if native.contains(path) {
             !disabled.contains(&m.id)
         } else {
-            enabled.contains(&m.id) || (!disabled.contains(&m.id) && cfg!(target_os = "android"))
+            enabled.contains(&m.id)
+                || (!disabled.contains(&m.id) && cfg!(target_os = "android"))
         } || dev.contains(path);
         if !on
             || !m.capabilities.contains(&Capability::Registries)
@@ -568,11 +564,7 @@ fn native_mods_detail(built: &str) -> Option<String> {
     (!list.is_empty()).then_some(list)
 }
 
-fn not_built(
-    dir: &std::path::Path,
-    built: &str,
-    rows: &[mod_list::Installed],
-) -> Vec<mod_list::Installed> {
+fn not_built(dir: &std::path::Path, built: &str, rows: &[mod_list::Installed]) -> Vec<mod_list::Installed> {
     let info: serde_json::Value = serde_json::from_str(built).unwrap_or_default();
     let in_build = |id: &str| {
         info["mods"]

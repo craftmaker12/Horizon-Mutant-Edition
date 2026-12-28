@@ -647,10 +647,7 @@ impl Oit {
         let terrain_depth = water_mask.map_or(depth, |(_, d)| &d.view);
         let [c0, c1] = &t.views.coefficients;
         let culled = &t.views.culled;
-        let bounds_first = [attachment(
-            &t.views.bounds,
-            wgpu::LoadOp::Clear(BOUNDS_CLEAR),
-        )];
+        let bounds_first = [attachment(&t.views.bounds, wgpu::LoadOp::Clear(BOUNDS_CLEAR))];
         let bounds_feat = [attachment(&t.views.bounds, load)];
         let bounds_then = [attachment(culled, load)];
         let trans_first = [attachment(c0, clear), attachment(c1, clear)];
@@ -705,12 +702,16 @@ impl Oit {
                 });
                 pass.set_bind_group(GROUP, group, &[]);
                 draw(&mut pass, stage);
-                if share_depth && let Some(features) = extras.features {
+                if share_depth
+                    && let Some(features) = extras.features
+                {
                     pass.set_bind_group(GROUP, group, &[]);
                     features(&mut pass, stage);
                 }
             }
-            if !share_depth && let Some(features) = extras.features {
+            if !share_depth
+                && let Some(features) = extras.features
+            {
                 // Over the world's own depth, even where a water mask patched
                 // the terrain's: the masks only hide water.
                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {

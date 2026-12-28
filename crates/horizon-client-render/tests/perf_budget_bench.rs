@@ -681,9 +681,7 @@ fn benchmark_before_v101_vs_r1_starving_vs_after_v102_r2_helio_g85() {
 
     println!("\n[3] FaceVisibility Partial-Face Cache Lookup ({FACE_ITERS} lookups):");
     println!("    v1.0.1 (SipHash HashMap)       : {sip_ns:6.2} ns/lookup");
-    println!(
-        "    v1.0.2 R2 (Direct-Mapped u64)  : {dm_ns:6.2} ns/lookup ({face_speedup:.2}x faster)"
-    );
+    println!("    v1.0.2 R2 (Direct-Mapped u64)  : {dm_ns:6.2} ns/lookup ({face_speedup:.2}x faster)");
 
     // ------------------------------------------------------------------------
     // 4. Sides::visible Culling + In-Place SectionMesh::sort_solid Buffer Reuse
@@ -819,14 +817,7 @@ fn benchmark_before_v101_vs_r1_starving_vs_after_v102_r2_helio_g85() {
         hud_ascii.vertices.clear();
         hud_ascii.patches.clear();
         for (i, line) in sample_lines.iter().enumerate() {
-            hud_ascii.text(
-                &atlas,
-                black_box(*line),
-                4.0,
-                4.0 + i as f32 * 10.0,
-                0xFFFF_FFFF,
-                true,
-            );
+            hud_ascii.text(&atlas, black_box(*line), 4.0, 4.0 + i as f32 * 10.0, 0xFFFF_FFFF, true);
         }
     }
     let hud_ascii_us = (t_ha.elapsed().as_secs_f64() * 1_000_000.0) / HUD_ITERS as f64;
@@ -839,9 +830,7 @@ fn benchmark_before_v101_vs_r1_starving_vs_after_v102_r2_helio_g85() {
         "    Touch v1.0.2 (BTreeSet<usize>)    : {touch_opt_ns:6.2} ns/toggle ({touch_gain_pct:+.1}%)"
     );
     println!("    Live TouchControls poll           : {live_touch_ns:6.2} ns/frame");
-    println!(
-        "    HudBatch Text::literal + styled   : {hud_styled_us:6.2} us/frame (4 debug lines)"
-    );
+    println!("    HudBatch Text::literal + styled   : {hud_styled_us:6.2} us/frame (4 debug lines)");
     println!(
         "    HudBatch plain-ASCII fast path    : {hud_ascii_us:6.2} us/frame ({hud_gain_pct:+.1}%)\n"
     );

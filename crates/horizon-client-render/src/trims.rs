@@ -47,11 +47,7 @@ impl TrimOverride {
         let Some(list) = equipment.get("trim_overrides").and_then(Value::as_array) else {
             return Vec::new();
         };
-        let id = |v: &Value, key: &str| {
-            v.get(key)
-                .and_then(Value::as_str)
-                .map(|s| qualified(s).into_owned())
-        };
+        let id = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).map(|s| qualified(s).into_owned());
         list.iter()
             .filter_map(|o| {
                 let when = o.get("when")?;
