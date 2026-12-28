@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "mutant:mutant_dragon_heart",
+    "minecraft:elytra"
+  ],
+  "result": {
+    "id": "mutant:dragon_sovereign_wings"
+  }
+}

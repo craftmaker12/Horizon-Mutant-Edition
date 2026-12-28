@@ -15,21 +15,58 @@ pub struct Faces {
 
 impl Faces {
     pub fn load(root: &Path) -> Self {
-        let faces = Self::try_load(root).unwrap_or_else(|error| {
-            log::warn!("Horizon: title panorama unavailable ({error})");
-            Self {
-                size: 1,
-                pixels: [96, 110, 111, 255].repeat(6),
-            }
-        });
+        let faces = Self::blood_moon()
+            .or_else(|_| Self::try_load(root))
+            .unwrap_or_else(|error| {
+                log::warn!("Horizon: title panorama unavailable ({error})");
+                Self {
+                    size: 1,
+                    pixels: [96, 110, 111, 255].repeat(6),
+                }
+            });
         #[cfg(target_os = "android")]
         let faces =
             if crate::android_runtime::graphics_api() == crate::graphics::GraphicsApi::OpenGl {
-                faces.reduced(256)
+                faces.reduced(512)
             } else {
                 faces
             };
         faces
+    }
+
+    /// The Crimson Blood Moon painting, projected onto the cube so that it
+    /// shows undistorted to the title camera (10 degrees of pitch).
+    fn blood_moon() -> Result<Self> {
+        const SIZE: u32 = 768;
+        const HALF_WIDTH: f32 = 2.2;
+        let (w, h, image) = crate::hud::decode_bytes(include_bytes!("blood_moon.png"))?;
+        let half_height = HALF_WIDTH * h as f32 / w as f32;
+        let (sin, cos) = 10.0f32.to_radians().sin_cos();
+        let mut pixels = Vec::with_capacity((SIZE * SIZE * 4 * 6) as usize);
+        for face in 0..6 {
+            for row in 0..SIZE {
+                let t = (row as f32 + 0.5) / SIZE as f32 * 2.0 - 1.0;
+                for column in 0..SIZE {
+                    let s = (column as f32 + 0.5) / SIZE as f32 * 2.0 - 1.0;
+                    let [x, y, z] = match face {
+                        0 => [1.0, -t, -s],
+                        1 => [-1.0, -t, s],
+                        2 => [s, 1.0, t],
+                        3 => [s, -1.0, -t],
+                        4 => [s, -t, 1.0],
+                        _ => [-s, -t, -1.0],
+                    };
+                    let depth = (sin * y + cos * z).max(0.05);
+                    let u = 0.5 + x / depth / (2.0 * HALF_WIDTH);
+                    let v = 0.5 + (cos * y - sin * z) / depth / (2.0 * half_height);
+                    let px = ((u.clamp(0.0, 1.0) * w as f32) as u32).min(w - 1);
+                    let py = ((v.clamp(0.0, 1.0) * h as f32) as u32).min(h - 1);
+                    let at = ((py * w + px) * 4) as usize;
+                    pixels.extend_from_slice(&image[at..at + 4]);
+                }
+            }
+        }
+        Ok(Self { size: SIZE, pixels })
     }
 
     #[cfg(any(target_os = "android", test))]
@@ -303,18 +340,19 @@ impl Panorama {
     }
 }
 
-/// `PanoramaRenderer`: accumulate rotation so changing speed does not jump
-/// back to a different point on the cube. `now` is monotonic seconds.
+/// A slow camera sway over the title painting, which has one side only. The
+/// scroll speed setting scales it. `now` is monotonic seconds.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Rotation {
     last: f32,
-    yaw: f32,
+    phase: f32,
 }
 impl Rotation {
     pub fn update(&mut self, now: f32, speed: f32) -> f32 {
-        self.yaw = (self.yaw - (now - self.last).max(0.0) * 2.0 * speed) % 360.0;
+        self.phase =
+            (self.phase + (now - self.last).max(0.0) * 0.25 * speed) % std::f32::consts::TAU;
         self.last = now;
-        self.yaw
+        self.phase.sin() * 7.0
     }
 }
 

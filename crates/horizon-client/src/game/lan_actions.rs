@@ -138,6 +138,8 @@ pub(super) struct GuestCommand {
     /// A mod's quiet command (game/lan_quiet.rs): its output suppressed, as
     /// `CommandSourceStack.withSuppressedOutput` does.
     pub(super) quiet: bool,
+    /// Typed into the Ancient Mutant Scepter: checked by it when run.
+    pub(super) scepter: bool,
 }
 
 /// The game's own state while a guest's is swapped in (`enter_guest`), and
@@ -412,12 +414,12 @@ impl Game<'_> {
         motion.yaw = g.yaw;
         motion.pitch = g.pitch;
         motion.sprinting = g.sprinting;
-        motion.may_fly = g.creative() || g.game_mode == SPECTATOR;
+        motion.may_fly = g.creative() || g.game_mode == SPECTATOR || g.granted_flight;
         motion.flying = g.flying;
         motion.flying_speed = g.flying_speed;
         // FireworkRocketItem.use boosts only a gliding player.
         motion.fall_flying = g.fall_flying;
-        motion.invulnerable = motion.may_fly;
+        motion.invulnerable = g.creative() || g.game_mode == SPECTATOR;
         // `ServerPlayer.isInvulnerableTo`'s connection term, as of now.
         motion.client_loaded = g.client_loaded();
         let _ = motion.set_health(g.health, false);
@@ -886,6 +888,14 @@ impl Game<'_> {
             }
             let teleported = std::mem::take(&mut m.teleported);
             let moved: f64 = (0..3).map(|k| (at[k] - g.position[k]).powi(2)).sum();
+            // Wings or a wither body came or went: the client hears it.
+            let granted = super::morph::flight_granted(&m);
+            if g.granted_flight != granted {
+                g.granted_flight = granted;
+                g.flying = g.flying && (granted || g.creative() || g.spectator());
+                m.flying = g.flying;
+                g.send(&g.abilities());
+            }
             g.motion = Some(Box::new(m));
             // Entity.teleportTo takes a rider out of its vehicle.
             let left_vehicle = match g.vehicle.filter(|_| teleported) {
@@ -1612,6 +1622,7 @@ impl Game<'_> {
                     // still plays a note. The dig is marked begun for tick_mining.
                     let pos = a.pos;
                     let destroyed = self.as_guest(host, conn, |g| {
+                        g.morph_slam();
                         if g.scepter_strike(pos) {
                             return true;
                         }
@@ -1880,6 +1891,9 @@ impl Game<'_> {
                         let held = g.held()?;
                         g.res.items().instrument(held).map(|i| i.sound)
                     });
+                    if hand == Hand::Main {
+                        g.morph_skull();
+                    }
                     g.guest_use = Some(GuestUse::Item(hand));
                     let swings = g.swings_started;
                     let _ = g.use_item();
@@ -2854,6 +2868,7 @@ impl Game<'_> {
                 permission,
                 integrated,
                 quiet: false,
+                scepter: false,
             });
             return;
         }
@@ -2883,6 +2898,7 @@ impl Game<'_> {
             permission,
             integrated,
             quiet: false,
+            scepter: false,
         });
     }
 
@@ -2914,7 +2930,10 @@ impl Game<'_> {
         self.lan = Some(host);
         self.chat_capture = Some(Vec::new());
         let level = std::mem::replace(&mut self.ui.registries.permission, c.permission);
-        let ok = if self.perform_native_command(c.conn, c.permission, &c.command) {
+        let ok = if c.scepter {
+            self.scepter_command(&c.command);
+            true
+        } else if self.perform_native_command(c.conn, c.permission, &c.command) {
             true
         } else if c.quiet {
             self.run_command_quietly(&c.command)

@@ -87,6 +87,7 @@ impl Game<'_> {
             "minecraft:eat"
         };
         self.post_entity_event(event, Who::Player);
+        self.drink_serum(&stack.item);
         // ItemStack.consume, then UseRemainder.convertIntoRemainder: nothing
         // with infinite materials, the hand when emptied, else the inventory
         // (ServerPlayer.handleExtraItemsCreatedOnUse) or a drop.

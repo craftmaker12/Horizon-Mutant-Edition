@@ -834,6 +834,19 @@ impl PlayerMotion {
             .map_err(attribute_error)?;
         Ok(())
     }
+    /// Whether the attribute carries the modifier `id`.
+    pub fn has_modifier(&self, attribute: &str, id: &str) -> bool {
+        let Some(key) = self.attributes.key(attribute) else {
+            return false;
+        };
+        let Ok(probe) = Modifier::new(id, 0.0, Operation::AddValue) else {
+            return false;
+        };
+        self.attributes
+            .lookup(Some(&key))
+            .and_then(|h| self.attributes.instance(&h).ok())
+            .is_some_and(|i| i.modifier(probe.id()).is_some())
+    }
     /// Whether the movement speed has the `minecraft:sprinting` modifier.
     pub fn has_sprint_modifier(&self) -> bool {
         let Some(key) = self.attributes.key("minecraft:movement_speed") else {
@@ -2305,7 +2318,11 @@ impl EntityMoveWorld for MotionWorld<'_, '_, '_> {
     ) -> Result<()> {
         // LivingEntity.aiStep: Slow Falling and Levitation reset the fall
         // distance every tick, so landing under either does not hurt.
-        if self.player.status.slow_falling || self.player.status.levitation.is_some() {
+        // Player.causeFallDamage: one who may fly takes none.
+        if self.player.may_fly
+            || self.player.status.slow_falling
+            || self.player.status.levitation.is_some()
+        {
             self.player.fall_distance = 0.0;
         }
         // LivingEntity.checkFallDamage: a landing runs onChangedBlock.

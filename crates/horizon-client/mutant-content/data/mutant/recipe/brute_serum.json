@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "mutant:brute_remains",
+    "minecraft:potion"
+  ],
+  "result": {
+    "id": "mutant:brute_serum"
+  }
+}

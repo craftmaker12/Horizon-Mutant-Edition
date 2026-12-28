@@ -1,0 +1,44 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:dragon_sovereign_wings",
+    "minecraft:item_name": {
+      "translate": "item.mutant.dragon_sovereign_wings"
+    },
+    "minecraft:equippable": {
+      "slot": "chest"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:armor",
+        "id": "mutant:sovereign_armor",
+        "amount": 8,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:armor_toughness",
+        "id": "mutant:sovereign_armor_toughness",
+        "amount": 3.0,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:knockback_resistance",
+        "id": "mutant:sovereign_knockback_resistance",
+        "amount": 0.1,
+        "operation": "add_value",
+        "slot": "chest"
+      },
+      {
+        "type": "minecraft:fall_damage_multiplier",
+        "id": "mutant:sovereign_fall_damage_multiplier",
+        "amount": -1.0,
+        "operation": "add_multiplied_total",
+        "slot": "chest"
+      }
+    ]
+  },
+  "rarity": "epic",
+  "max_stack_size": 1
+}

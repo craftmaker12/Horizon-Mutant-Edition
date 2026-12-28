@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "mutant:necrotic_core",
+    "minecraft:potion"
+  ],
+  "result": {
+    "id": "mutant:wither_serum"
+  }
+}

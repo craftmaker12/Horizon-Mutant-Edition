@@ -5905,7 +5905,9 @@ impl Game<'_> {
             }
             let mob_team = match listed {
                 Some(t) => board.players_team(&t.name),
-                None => teams.get_or_insert_with(|| self.mob_teams()).of(Who::Mob(m.id)),
+                None => teams
+                    .get_or_insert_with(|| self.mob_teams())
+                    .of(Who::Mob(m.id)),
             };
             if !horizon_client::scoreboard::pushable_by(mob_team, player_team, true) {
                 continue;
@@ -7570,6 +7572,16 @@ impl Game<'_> {
     /// the click ends there, as far as this client can tell (`use_ends_click`).
     fn remote_use_item(&mut self, hand: Hand) -> bool {
         let Some(held) = self.with_hand(hand, |g| g.held().cloned()) else {
+            // An empty-handed wither morph still tells the server, for its skull.
+            if hand == Hand::Main && self.morph() == Some(super::morph::Morph::Wither) {
+                let sequence = self.next_sequence();
+                self.send(S::UseItem(play::UseItem {
+                    hand: hand_id(hand),
+                    sequence,
+                    yaw: self.yaw,
+                    pitch: self.pitch,
+                }));
+            }
             return false;
         };
         let seq = self.next_sequence();

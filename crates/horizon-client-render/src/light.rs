@@ -1115,11 +1115,27 @@ fn relight_region(
 ) {
     RELIGHT_SCRATCH.with(|cell| {
         if let Ok(mut scratch) = cell.try_borrow_mut() {
-            relight_region_with_scratch(world, tables, sky_light, positions, force, changed, &mut scratch);
+            relight_region_with_scratch(
+                world,
+                tables,
+                sky_light,
+                positions,
+                force,
+                changed,
+                &mut scratch,
+            );
             scratch.trim();
         } else {
             let mut scratch = RelightScratch::default();
-            relight_region_with_scratch(world, tables, sky_light, positions, force, changed, &mut scratch);
+            relight_region_with_scratch(
+                world,
+                tables,
+                sky_light,
+                positions,
+                force,
+                changed,
+                &mut scratch,
+            );
         }
     });
 }
@@ -1209,7 +1225,9 @@ fn relight_layer(
             changed.push(p);
         }
         scratch.cleared.push(p);
-        scratch.decrease.push_back((p, if force { 15 } else { old }));
+        scratch
+            .decrease
+            .push_back((p, if force { 15 } else { old }));
     }
     while let Some((p, from)) = scratch.decrease.pop_front() {
         for (ox, oy, oz) in OFFSETS {

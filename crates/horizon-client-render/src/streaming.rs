@@ -1689,7 +1689,11 @@ impl Streaming {
         for key in gone {
             world.dirty_light.remove(&key);
         }
-        let room = self.threads.len().saturating_mul(4).saturating_sub(self.lighting.len());
+        let room = self
+            .threads
+            .len()
+            .saturating_mul(4)
+            .saturating_sub(self.lighting.len());
         nearest_first(&mut light, room);
         for (_, x, z) in light {
             let Some(region) = self.light_region(world, x, z) else {
@@ -1776,7 +1780,11 @@ impl Streaming {
         // jobs went stale long before a worker reached them (#3629). What
         // stays dirty is asked for again, from the current centre, as
         // capacity frees; `requeue` then has a small queue to keep close.
-        let room = self.threads.len().saturating_mul(32).saturating_sub(self.meshing.len());
+        let room = self
+            .threads
+            .len()
+            .saturating_mul(32)
+            .saturating_sub(self.meshing.len());
         if room > 0 {
             nearest_first(&mut candidates, room);
             let settings = MeshSettings {
@@ -1915,7 +1923,9 @@ impl Streaming {
     fn mark_light_changes(world: &mut World, changed: &LightChanges) {
         if let Some(log) = &mut world.light_log {
             for (x, sy, z) in changed.sections() {
-                if sy >= 0 { log.entry((x, z)).or_default().insert(sy as usize); }
+                if sy >= 0 {
+                    log.entry((x, z)).or_default().insert(sy as usize);
+                }
             }
         }
         changed.dirty_sections(|section| {
@@ -3453,14 +3463,7 @@ mod tests {
                             at: Some((cx, cz)),
                             bias: 2,
                             order,
-                            job: Job::Mesh(
-                                cx,
-                                sy,
-                                cz,
-                                Arc::clone(&shared_region),
-                                seq,
-                                settings,
-                            ),
+                            job: Job::Mesh(cx, sy, cz, Arc::clone(&shared_region), seq, settings),
                         });
                     }
                 }
@@ -3518,7 +3521,9 @@ mod tests {
             band: None,
         };
         let expected_final: FxHashSet<(i32, i32, i32)> = (-RADIUS..=RADIUS)
-            .flat_map(|dz| (-RADIUS..=RADIUS).map(move |dx| (final_center.0 + dx, final_center.1 + dz)))
+            .flat_map(|dz| {
+                (-RADIUS..=RADIUS).map(move |dx| (final_center.0 + dx, final_center.1 + dz))
+            })
             .filter(|&(x, z)| final_ranges.in_view(x, z))
             .flat_map(|(x, z)| (0..SECTIONS_PER_COL).map(move |sy| (x, sy, z)))
             .collect();
@@ -3532,7 +3537,10 @@ mod tests {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while !active_meshing.is_empty() || !active_lighting.is_empty() {
             let left = deadline.saturating_duration_since(std::time::Instant::now());
-            assert!(!left.is_zero(), "deadlock or dropped live job during walking churn");
+            assert!(
+                !left.is_zero(),
+                "deadlock or dropped live job during walking churn"
+            );
             if let Some(done) = mailbox.recv_timeout(left) {
                 match done {
                     Done::Meshed(x, sy, z, mesh, s) => {
@@ -3575,8 +3583,14 @@ mod tests {
             expected_final.len(),
             "every live section at the final center must complete without being dropped"
         );
-        assert!(uploaded_total > 0, "live meshes must be produced during walking");
-        assert!(pruned_total > 0, "stale jobs must be pruned during 25-border walking churn");
+        assert!(
+            uploaded_total > 0,
+            "live meshes must be produced during walking"
+        );
+        assert!(
+            pruned_total > 0,
+            "stale jobs must be pruned during 25-border walking churn"
+        );
         assert!(
             recycled_hits.load(Ordering::Relaxed) > 0,
             "24 MiB MeshPool must recycle SectionMesh buffers across workers"

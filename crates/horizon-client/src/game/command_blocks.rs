@@ -964,10 +964,23 @@ impl Game<'_> {
             conditional: p.flags & 2 != 0,
             auto: p.flags & 4 != 0,
         };
+        // The scepter's line runs from the command queue, with the hub in
+        // place, so that its selectors find the players.
+        if edit.pos == super::scepter::POS {
+            let permission = g.permission;
+            let integrated = host.hub.config.integrated;
+            host.commands.push(super::lan_actions::GuestCommand {
+                conn,
+                command: edit.command,
+                permission,
+                integrated,
+                quiet: false,
+                scepter: true,
+            });
+            return;
+        }
         self.as_guest(host, conn, |game| {
-            if edit.pos == super::scepter::POS {
-                game.scepter_command(&edit.command);
-            } else if allowed {
+            if allowed {
                 game.apply_command_block(&edit);
                 // BaseCommandBlock.onUpdated: the clients get the new command.
                 game.mark_block_entity_updated(edit.pos);

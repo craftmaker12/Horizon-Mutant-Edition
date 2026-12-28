@@ -53,13 +53,7 @@ impl SpriteAnimation {
         self.resized_pixels_into(frame, width, height, &mut out);
         out
     }
-    pub fn resized_pixels_into(
-        &self,
-        frame: usize,
-        width: u32,
-        height: u32,
-        out: &mut Vec<u8>,
-    ) {
+    pub fn resized_pixels_into(&self, frame: usize, width: u32, height: u32, out: &mut Vec<u8>) {
         out.clear();
         let source = self.pixels(frame);
         let side = (source.len() / 4).isqrt() as u32;

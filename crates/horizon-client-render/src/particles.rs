@@ -4726,8 +4726,16 @@ mod tests {
             },
             &mut out,
         );
-        assert_eq!(out.len(), 4, "only the front particle should emit 4 vertices");
-        assert_eq!(light_calls.get(), 1, "culled particle must not query world light");
+        assert_eq!(
+            out.len(),
+            4,
+            "only the front particle should emit 4 vertices"
+        );
+        assert_eq!(
+            light_calls.get(),
+            1,
+            "culled particle must not query world light"
+        );
 
         let base = Quat::from_rotation_y(std::f32::consts::PI);
         let rot = base * Quat::from_rotation_z(0.5);
@@ -4770,8 +4778,8 @@ mod tests {
             [0.0, 0.0, -1.0, 20.0], // far:    z <= 20
         ];
         for pos in [
-            [0.0, 64.0, 10.0],  // inside -> kept
-            [4.2, 64.0, 10.0],  // straddling right plane (size 0.5 -> radius ~0.707) -> kept
+            [0.0, 64.0, 10.0],   // inside -> kept
+            [4.2, 64.0, 10.0],   // straddling right plane (size 0.5 -> radius ~0.707) -> kept
             [-10.0, 64.0, 10.0], // outside left -> culled
             [10.0, 64.0, 10.0],  // outside right -> culled
             [0.0, 74.0, 10.0],   // outside top -> culled
@@ -4798,7 +4806,15 @@ mod tests {
             },
             &mut out,
         );
-        assert_eq!(out.len(), 8, "only the 2 visible particles should emit 8 vertices");
-        assert_eq!(light_calls.get(), 2, "culled off-screen particles must not query light");
+        assert_eq!(
+            out.len(),
+            8,
+            "only the 2 visible particles should emit 8 vertices"
+        );
+        assert_eq!(
+            light_calls.get(),
+            2,
+            "culled off-screen particles must not query light"
+        );
     }
 }

@@ -251,7 +251,8 @@ fn shape(positions: &[[f32; 3]; 4], face: D, full: bool) -> Shape {
         }
     }
     let (lo, hi) = (1.0e-4f32, 0.9999f32);
-    let is_partial = |a: usize, b: usize| min[a] >= lo || min[b] >= lo || max[a] <= hi || max[b] <= hi;
+    let is_partial =
+        |a: usize, b: usize| min[a] >= lo || min[b] >= lo || max[a] <= hi || max[b] <= hi;
     let (partial, cubic) = match face {
         D::Down => (is_partial(0, 2), min[1] == max[1] && (min[1] < lo || full)),
         D::Up => (is_partial(0, 2), min[1] == max[1] && (max[1] > hi || full)),

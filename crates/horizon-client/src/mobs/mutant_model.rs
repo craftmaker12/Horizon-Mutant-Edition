@@ -237,6 +237,37 @@ impl Painter<'_> {
 
 /// Draws `m`, a mutant of `kind` or the brute (`None`), in place of its
 /// vanilla model. `plain` is used where a material sprite is missing.
+/// The Dragon Sovereign Wings on a player's back (the face is toward -z).
+pub fn sovereign_wings(
+    m: &Mob,
+    alpha: f32,
+    base: glam::Mat4,
+    atlas: Atlas,
+    plain: [f32; 4],
+    light: u32,
+    out: &mut Vec<Vertex>,
+) {
+    let beat = ((m.age as f32 + alpha) * 0.15).sin() * 0.25;
+    let mut root = Bone::at([0.0, 0.0, 0.0]);
+    for side in [-1.0_f32, 1.0] {
+        let x = |from: f32, width: f32| if side < 0.0 { -from - width } else { from };
+        let mut wing = Bone::new([side * 2.0, 3.0, 3.0], [0.0, -side * (0.45 + beat), 0.0]);
+        wing.cube([x(0.0, 18.0), -3.0, 0.0], [18.0, 2.0, 2.0], Mat::Scale, 0x1a1024);
+        wing.cube([x(1.0, 15.0), -1.0, 0.5], [15.0, 9.0, 1.0], Mat::Void, 0x3b1459);
+        wing.cube([x(1.0, 9.0), 8.0, 0.5], [9.0, 6.0, 1.0], Mat::Void, 0x2a0f40);
+        wing.cube([x(16.0, 2.0), -5.0, 0.0], [2.0, 4.0, 2.0], Mat::Bone, 0x8a3ad0);
+        root.children.push(wing);
+    }
+    Painter {
+        sprites: Mat::ALL.map(|k| atlas(k.sprite()).unwrap_or(plain)),
+        poses: Poses::default(),
+        light,
+        overlay: 0,
+        out,
+    }
+    .bone(&root, base);
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn draw(
     m: &Mob,

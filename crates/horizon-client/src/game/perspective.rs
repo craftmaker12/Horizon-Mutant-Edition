@@ -615,6 +615,32 @@ impl Game<'_> {
         let lookup = |name: &str| atlas.sprites.get(name).map(|r| [r.u0, r.v0, r.u1, r.v1]);
         let start = out.len();
         let body = self.own_body_visible();
+        if let Some(morph) = self.player.as_ref().and_then(super::morph::morph_of) {
+            if body {
+                let white = lookup("block/white_concrete").unwrap_or_default();
+                // Fit the mutant's model to the morphed hitbox (2.7 blocks).
+                let (kind, size) = match morph {
+                    super::morph::Morph::Brute => (None, 0.85),
+                    super::morph::Morph::Wither => {
+                        (Some(horizon_client::mobs::mutant::Kind::Wither), 0.72)
+                    }
+                };
+                let base = horizon_client::mobs::render::base_transform(m, alpha as f32, camera)
+                    * glam::Mat4::from_scale(glam::Vec3::splat(size));
+                horizon_client::mobs::mutant_model::draw(
+                    m,
+                    kind,
+                    alpha as f32,
+                    base,
+                    &lookup,
+                    white,
+                    packed,
+                    0,
+                    out,
+                );
+            }
+            return;
+        }
         // A spectator still draws its own model in third person: the poses'
         // visibility (set by player_model_visibility) hides body parts, and
         // translucent_body marks the body OIT for the ghostly look. Only first
@@ -648,6 +674,18 @@ impl Game<'_> {
             out,
         );
         self.player_elytra_geometry(m, chest, camera, alpha as f32, packed, out);
+        if body && chest == Some(super::morph::WINGS) {
+            let white = lookup("block/white_concrete").unwrap_or_default();
+            horizon_client::mobs::mutant_model::sovereign_wings(
+                m,
+                alpha as f32,
+                horizon_client::mobs::render::base_transform(m, alpha as f32, camera),
+                &lookup,
+                white,
+                packed,
+                out,
+            );
+        }
         self.spin_attack_geometry(m, camera, alpha as f32, packed, out);
         self.shoulder_parrots_geometry(m, camera, alpha as f32, packed, out);
         self.stuck_in_body_geometry(m, self.own_entity_id(), camera, alpha as f32, packed, out);

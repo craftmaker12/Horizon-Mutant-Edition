@@ -897,7 +897,8 @@ mod tests {
     fn swipe_through_buttons_triggers_each_button_in_sequence_and_zero_opacity_goy_works() {
         let mut t = TouchControls::default();
         t.viewport(1920, 1080);
-        t.settings.set_control_style(layout::ControlStyle::GoyControl);
+        t.settings
+            .set_control_style(layout::ControlStyle::GoyControl);
         t.settings.custom_buttons.clear();
 
         // Create 3 adjacent Swipe: ON buttons at x = 0.30, 0.45, 0.60, y = 0.50
@@ -949,7 +950,8 @@ mod tests {
     fn duplicate_input_buttons_preserve_independent_ownership_and_ref_counted_release() {
         let mut t = TouchControls::default();
         t.viewport(1920, 1080);
-        t.settings.set_control_style(layout::ControlStyle::GoyControl);
+        t.settings
+            .set_control_style(layout::ControlStyle::GoyControl);
         t.settings.custom_buttons.clear();
 
         let mut btn_a = CustomButton::new("key.keyboard.left.shift".into(), 0);
@@ -1058,7 +1060,8 @@ mod tests {
     fn duplicate_hold_buttons_and_toggle_passthrough_preserve_ownership_without_jitter_or_leak() {
         let mut t = TouchControls::default();
         t.viewport(1920, 1080);
-        t.settings.set_control_style(layout::ControlStyle::GoyControl);
+        t.settings
+            .set_control_style(layout::ControlStyle::GoyControl);
         t.settings.custom_buttons.clear();
 
         // Two non-toggleable buttons sharing key.mouse.left
@@ -1106,13 +1109,19 @@ mod tests {
         // deliberate drag turns camera, and release cleans up passthrough_fingers!
         t.update(3, [0.20, 0.60], true, false);
         assert!(t.custom_button_toggled(2));
-        assert!(t.move_anchor().is_none(), "toggle+passthrough button must not trigger joystick");
+        assert!(
+            t.move_anchor().is_none(),
+            "toggle+passthrough button must not trigger joystick"
+        );
         assert_eq!(t.key_events(), [("key.keyboard.left.shift".into(), true)]);
         // Tiny micro-jitter (< 0.012) must produce zero camera delta
         assert_eq!(t.update(3, [0.202, 0.601], false, false), [0.0, 0.0]);
         // Deliberate drag (> 0.012) turns camera smoothly
         let delta = t.update(3, [0.24, 0.60], false, false);
-        assert!(delta[0] > 0.0, "expected camera delta on deliberate passthrough drag");
+        assert!(
+            delta[0] > 0.0,
+            "expected camera delta on deliberate passthrough drag"
+        );
         // Release finger 3: passthrough_fingers must NOT leak pointer id 3
         t.update(3, [0.24, 0.60], false, true);
         assert!(!t.passthrough_fingers.contains(&3));
@@ -1122,7 +1131,8 @@ mod tests {
     fn swipeable_custom_button_never_steals_joystick_or_non_swipeable_button_finger() {
         let mut t = TouchControls::default();
         t.viewport(1920, 1080);
-        t.settings.set_control_style(layout::ControlStyle::GoyControl);
+        t.settings
+            .set_control_style(layout::ControlStyle::GoyControl);
         t.settings.custom_buttons.clear();
 
         let mut non_swipe = CustomButton::new("key.mouse.left".into(), 0);
@@ -1142,16 +1152,28 @@ mod tests {
         t.update(1, [0.15, 0.60], true, false);
         assert!(t.move_anchor().is_some());
         t.update(1, [0.30, 0.60], false, false);
-        assert!(t.move_anchor().is_some(), "joystick finger must not be stolen by swipeable button");
-        assert!(t.key_events().is_empty(), "joystick drag must not fire swipeable button");
+        assert!(
+            t.move_anchor().is_some(),
+            "joystick finger must not be stolen by swipeable button"
+        );
+        assert!(
+            t.key_events().is_empty(),
+            "joystick drag must not fire swipeable button"
+        );
         t.update(1, [0.30, 0.60], false, true);
 
         // 2. Hold non-swipeable button with finger 2, drag across swipe_btn
         t.update(2, [0.70, 0.50], true, false);
         assert_eq!(t.key_events(), [("key.mouse.left".into(), true)]);
         t.update(2, [0.30, 0.60], false, false);
-        assert!(t.custom_button_held(0), "non-swipeable button must retain pointer ownership");
-        assert!(!t.custom_button_held(1), "swipeable button must not steal from non-swipeable button");
+        assert!(
+            t.custom_button_held(0),
+            "non-swipeable button must retain pointer ownership"
+        );
+        assert!(
+            !t.custom_button_held(1),
+            "swipeable button must not steal from non-swipeable button"
+        );
         assert!(t.key_events().is_empty());
         t.update(2, [0.30, 0.60], false, true);
         assert_eq!(t.key_events(), [("key.mouse.left".into(), false)]);
@@ -1162,7 +1184,8 @@ mod tests {
         for (w, h) in [(2400, 1080), (1920, 1080), (1080, 2400), (720, 1600)] {
             let mut t = TouchControls::default();
             t.viewport(w, h);
-            t.settings.set_control_style(layout::ControlStyle::GoyControl);
+            t.settings
+                .set_control_style(layout::ControlStyle::GoyControl);
             let mut wide = CustomButton::new("key.keyboard.e".into(), 0);
             for m in 0..3 {
                 wide.layouts[m].center = [0.99, 0.99];
@@ -1172,8 +1195,14 @@ mod tests {
             }
             t.settings.custom_buttons = vec![wide];
             let r = t.custom_placement(0).rect(t.aspect());
-            assert!(r[0] >= -1e-4 && r[0] + r[2] <= 1.0 + 1e-4, "{w}x{h} X out of bounds: {r:?}");
-            assert!(r[1] >= -1e-4 && r[1] + r[3] <= 1.0 + 1e-4, "{w}x{h} Y out of bounds: {r:?}");
+            assert!(
+                r[0] >= -1e-4 && r[0] + r[2] <= 1.0 + 1e-4,
+                "{w}x{h} X out of bounds: {r:?}"
+            );
+            assert!(
+                r[1] >= -1e-4 && r[1] + r[3] <= 1.0 + 1e-4,
+                "{w}x{h} Y out of bounds: {r:?}"
+            );
         }
     }
 
@@ -1181,11 +1210,15 @@ mod tests {
     fn goy_dpad_and_left_handed_joystick_and_visibility_sync() {
         let mut t = TouchControls::default();
         t.viewport(1920, 1080);
-        t.settings.set_control_style(layout::ControlStyle::GoyControl);
+        t.settings
+            .set_control_style(layout::ControlStyle::GoyControl);
         t.settings.mode = Mode::Dpad;
         // Empty-screen touch outside D-pad rect must stay Role::Look, not spawn D-pad movement
         t.update(1, [0.40, 0.40], true, false);
-        assert!(t.move_anchor().is_none(), "D-pad must not spawn from empty-screen touch");
+        assert!(
+            t.move_anchor().is_none(),
+            "D-pad must not spawn from empty-screen touch"
+        );
         t.clear();
 
         // Left-handed GoyControl FollowFinger mirrors to the right half
@@ -1194,7 +1227,10 @@ mod tests {
         t.settings.joystick_style.move_area = layout::JoystickMoveArea::FollowFinger;
         t.settings.custom_buttons.clear();
         t.update(2, [0.75, 0.60], true, false);
-        assert!(t.move_anchor().is_some(), "left-handed FollowFinger must activate on right side");
+        assert!(
+            t.move_anchor().is_some(),
+            "left-handed FollowFinger must activate on right side"
+        );
         t.clear();
 
         // NaN dt in update_visibility must not corrupt hud_opacity_scale

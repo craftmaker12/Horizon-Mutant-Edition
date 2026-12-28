@@ -253,15 +253,24 @@ impl Environment {
             sky_light_level: tracks.remove("minecraft:gameplay/sky_light_level"),
             base_sky_color: base_or("minecraft:visual/sky_color", [0.0, 0.0, 0.0, 1.0]),
             base_fog_color: base_or("minecraft:visual/fog_color", [0.0, 0.0, 0.0, 1.0]),
-            base_sky_light_factor: base_or("minecraft:visual/sky_light_factor", [1.0, 0.0, 0.0, 0.0])[0],
+            base_sky_light_factor: base_or(
+                "minecraft:visual/sky_light_factor",
+                [1.0, 0.0, 0.0, 0.0],
+            )[0],
             base_sky_light_color: base_or("minecraft:visual/sky_light_color", [0.0, 0.0, 0.0, 1.0]),
             base_block_light_tint: base_three("minecraft:visual/block_light_tint"),
             base_ambient_light_color: base_three("minecraft:visual/ambient_light_color"),
             base_cloud_color: base_or("minecraft:visual/cloud_color", [0.0; 4]),
-            base_sky_light_level: base_or("minecraft:gameplay/sky_light_level", [1.0, 0.0, 0.0, 0.0])[0],
+            base_sky_light_level: base_or(
+                "minecraft:gameplay/sky_light_level",
+                [1.0, 0.0, 0.0, 0.0],
+            )[0],
             fog_start: base_or("minecraft:visual/fog_start_distance", [0.0; 4])[0],
             fog_end: base_or("minecraft:visual/fog_end_distance", [1024.0, 0.0, 0.0, 0.0])[0],
-            cloud_fog_end: base_or("minecraft:visual/cloud_fog_end_distance", [2048.0, 0.0, 0.0, 0.0])[0],
+            cloud_fog_end: base_or(
+                "minecraft:visual/cloud_fog_end_distance",
+                [2048.0, 0.0, 0.0, 0.0],
+            )[0],
         };
         Ok(Self {
             period: timeline["period_ticks"].as_i64().unwrap_or(24000),

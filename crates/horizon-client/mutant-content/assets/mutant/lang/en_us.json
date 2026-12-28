@@ -45,5 +45,8 @@
   "item.mutant.lab_note_3": "Lab Note: The Deep",
   "item.mutant.mutant_cat_spawn_egg": "Mutant Cat Spawn Egg",
   "item.mutant.mutant_hound_spawn_egg": "Mutant Hound Spawn Egg",
-  "item.mutant.void_core_relic": "Void Core Relic"
+  "item.mutant.void_core_relic": "Void Core Relic",
+  "item.mutant.brute_serum": "Brute Mutagen Serum",
+  "item.mutant.wither_serum": "Wither Mutagen Serum",
+  "item.mutant.dragon_sovereign_wings": "Dragon Sovereign Wings"
 }

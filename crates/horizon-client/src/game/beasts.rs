@@ -15,6 +15,21 @@ const ORB_GROUP: &str = "mutant:void_orb";
 const CORE: &str = "mutant:void_core_relic";
 const PEARLS: u32 = 3;
 
+/// What a wild mutant beast is tamed with.
+fn takes(kind: Kind, item: &str) -> bool {
+    match kind {
+        Kind::Dog => item == "mutant:mutant_bone",
+        Kind::Cat => matches!(
+            item,
+            "minecraft:cod"
+                | "minecraft:salmon"
+                | "minecraft:tropical_fish"
+                | "minecraft:pufferfish"
+        ),
+        _ => false,
+    }
+}
+
 /// What `item` turns a mob of `species` into.
 fn mutagen(species: Species, item: &str) -> Option<Kind> {
     match (species, item) {
@@ -29,6 +44,9 @@ impl Game<'_> {
     pub(super) fn interact_beast(&mut self, index: usize, item: &str) -> Option<bool> {
         let m = &self.mobs[index];
         match mutant::kind_of(m) {
+            Some(kind @ (Kind::Cat | Kind::Dog)) if takes(kind, item) && !m.extra.tame => {
+                return Some(self.tame_beast(index, kind));
+            }
             Some(Kind::Cat | Kind::Dog | Kind::TamedDog) => return Some(false),
             Some(_) => return None,
             None => {}
@@ -47,6 +65,28 @@ impl Game<'_> {
         self.swing_arm();
         self.mutate_beast(id, kind);
         Some(true)
+    }
+
+    /// One item, hearts, and the beast is the feeder's.
+    fn tame_beast(&mut self, index: usize, kind: Kind) -> bool {
+        let owner = self.acting_player_uuid();
+        let m = &mut self.mobs[index];
+        if !m.alive() || m.extra.mutant.state == mutant::State::Spawning {
+            return false;
+        }
+        if kind == Kind::Dog {
+            mutant::transform(m, Kind::TamedDog);
+            m.extra.mutant.state = mutant::State::Hunting;
+        }
+        m.extra.tame = true;
+        m.extra.owner = Some(owner);
+        m.extra.mutant.angry_until = 0;
+        m.persistent = true;
+        let id = m.id;
+        self.consume_held();
+        self.swing_arm();
+        self.mob_event_particles(id, 7);
+        true
     }
 
     fn mutate_beast(&mut self, id: u32, mut kind: Kind) {

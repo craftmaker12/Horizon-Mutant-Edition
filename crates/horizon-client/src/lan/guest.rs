@@ -281,6 +281,8 @@ pub struct Guest {
     /// `Abilities.flyingSpeed`: vanilla's 0.05, unless a server mod set
     /// another (`native_set_flying_speed`). Saved with the player.
     pub flying_speed: f32,
+    /// May fly in survival (Dragon Sovereign Wings, a wither morph).
+    pub granted_flight: bool,
     /// The level the player is in (`ServerPlayer.level().dimension()`): the
     /// hub's level passes only reach the players in theirs.
     pub dimension: String,
@@ -431,6 +433,7 @@ impl Guest {
             death_time: 0,
             placed: false,
             flying_speed: 0.05,
+            granted_flight: false,
             dimension: "minecraft:overworld".into(),
             menu: None,
             next_window: 0,
@@ -549,7 +552,7 @@ impl Guest {
         if self.flying || self.spectator() {
             f |= 2;
         }
-        if self.creative() || self.spectator() {
+        if self.creative() || self.spectator() || self.granted_flight {
             f |= 4;
         }
         if self.creative() {

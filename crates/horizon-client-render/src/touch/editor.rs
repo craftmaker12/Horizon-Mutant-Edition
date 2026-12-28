@@ -371,10 +371,7 @@ impl TouchControls {
                         .min(1.0);
                     let hx = ((size * wr) / safe_aspect / 2.0).min(0.5);
                     let hy = ((size * hr) / 2.0).min(0.5);
-                    place.center = [
-                        center[0].clamp(hx, 1.0 - hx),
-                        center[1].clamp(hy, 1.0 - hy),
-                    ];
+                    place.center = [center[0].clamp(hx, 1.0 - hx), center[1].clamp(hy, 1.0 - hy)];
                 }
                 Drag::Slider(index) => {
                     let value = ((p[0] - 0.335) / 0.33).clamp(0.0, 1.0);
@@ -773,10 +770,8 @@ impl TouchControls {
                             .min(1.0);
                         let hx = ((size * wr) / safe_aspect / 2.0).min(0.5);
                         let hy = ((size * hr) / 2.0).min(0.5);
-                        place.center = [
-                            center[0].clamp(hx, 1.0 - hx),
-                            center[1].clamp(hy, 1.0 - hy),
-                        ];
+                        place.center =
+                            [center[0].clamp(hx, 1.0 - hx), center[1].clamp(hy, 1.0 - hy)];
                     }
                     Drag::Slider(option) => {
                         let value = ((p[0] - 0.335) / 0.33).clamp(0.0, 1.0);

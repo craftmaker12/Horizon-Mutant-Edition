@@ -80,9 +80,17 @@ pub(super) fn cat(
     }
     land(m, events);
     let speed = Kind::Cat.body().4;
+    let tame = m.extra.tame;
+    let owner = w
+        .player
+        .as_ref()
+        .filter(|p| tame && !p.spectator && Some(p.uuid) == m.extra.owner)
+        .map(|p| p.position);
     // A half-block wide creeper is a player's tamed minion.
+    // A tamed one also defends against monsters.
     let prey = nearest(m, w, 24.0, |s| {
-        s.species == Species::Creeper && s.bounds.size().x > 0.55
+        (s.species == Species::Creeper && s.bounds.size().x > 0.55)
+            || (tame && !s.tame && s.hostile && s.species != Species::Creeper)
     })
     .map(|s| (s.id, s.position));
     if let Some((id, at)) = prey {
@@ -103,6 +111,16 @@ pub(super) fn cat(
             *velocity = pounce(m, at, "entity.cat.hiss", events);
         } else if distance > 1.5 && m.on_ground {
             walk(m, tactics, w, at, speed, velocity);
+        }
+        return;
+    }
+    if tame {
+        if let Some(p) = owner {
+            if flat(m, p) > 24.0 {
+                m.position = p;
+            } else if flat(m, p) > 4.0 {
+                walk(m, tactics, w, p, speed, velocity);
+            }
         }
         return;
     }

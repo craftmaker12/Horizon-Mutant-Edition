@@ -136,6 +136,7 @@ impl Game<'_> {
             permission,
             integrated,
             quiet: true,
+            scepter: false,
         })
     }
 }

@@ -47,6 +47,9 @@
     "mutant:lab_note_3",
     "mutant:mutant_cat_spawn_egg",
     "mutant:mutant_hound_spawn_egg",
-    "mutant:void_core_relic"
+    "mutant:void_core_relic",
+    "mutant:brute_serum",
+    "mutant:wither_serum",
+    "mutant:dragon_sovereign_wings"
   ]
 }

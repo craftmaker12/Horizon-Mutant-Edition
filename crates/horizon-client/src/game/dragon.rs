@@ -2078,8 +2078,7 @@ impl Game<'_> {
         if let Some(id) = self.summon_mutant(Kind::Boulder, from)
             && let Some(m) = self.mobs.iter_mut().find(|m| m.id == id)
         {
-            m.extra.mutant.flight =
-                mutant::throw_velocity(from, [target.x, target.y, target.z]);
+            m.extra.mutant.flight = mutant::throw_velocity(from, [target.x, target.y, target.z]);
         }
         self.audio.play(
             "minecraft:entity.ender_dragon.growl",
@@ -2286,6 +2285,7 @@ impl Game<'_> {
             self.dragon = None;
             self.dragon_killed();
             self.drop_dragon_heart();
+            self.drop_sovereign_wings();
         }
     }
     /// The heart falls at a player's feet: at the podium it would drop into
@@ -2308,6 +2308,22 @@ impl Game<'_> {
             );
         let stack = horizon_client::items::ItemStack::new(HEART, 1);
         self.spawn_item(stack, at, super::dispenser::new_item_motion(), 10);
+    }
+    /// The mutant dragon also leaves its wings.
+    fn drop_sovereign_wings(&mut self) {
+        let wings = super::morph::WINGS;
+        if !self.ui.rules.bool("mob_drops") || self.items().get(wings).is_none() {
+            return;
+        }
+        let at = self
+            .fight_players()
+            .iter()
+            .find(|p| p.alive && !p.spectator)
+            .map(|p| [p.position.x, p.position.y + 0.5, p.position.z]);
+        if let Some(at) = at {
+            let stack = horizon_client::items::ItemStack::new(wings, 1);
+            self.spawn_item(stack, at, super::dispenser::new_item_motion(), 10);
+        }
     }
     /// `EnderDragonFight.setDragonKilled`.
     fn dragon_killed(&mut self) {

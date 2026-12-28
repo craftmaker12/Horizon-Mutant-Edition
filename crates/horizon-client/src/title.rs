@@ -635,6 +635,18 @@ fn world_narration(world: &WorldEntry) -> String {
     };
     narration_text("narrator.select", &[&entry])
 }
+/// Crimson embers drifting up over the title painting: 36 small quads.
+fn draw_embers(atlas: &HudAtlas, batch: &mut HudBatch, time: f32, w: f32, h: f32) {
+    for i in 0..36u8 {
+        let seed = f32::from(i) * 0.618_034;
+        let rise = (seed * 7.0 + time * (0.02 + 0.03 * seed.fract())).fract();
+        let x = (seed * 13.0).fract() * w + (time * 0.7 + seed * 6.0).sin() * 8.0;
+        let alpha = ((1.0 - rise) * 170.0) as u8;
+        let size = if i % 5 == 0 { 2.0 } else { 1.0 };
+        batch.fill(atlas, x, h * (1.0 - rise), size, size, rgba(220, 40, 30, alpha));
+    }
+}
+
 fn choose_splash(text: &str, index: usize, date: (u32, u32)) -> Option<String> {
     // SplashManager checks SpecialDates before the resource list (local date).
     let special = match date {
@@ -684,15 +696,14 @@ impl Title {
     pub fn new(saves: PathBuf, resources: &Path) -> Self {
         use chrono::Datelike;
         let today = chrono::Local::now();
-        let splashes =
-            std::fs::read_to_string(resources.join("assets/minecraft/texts/splashes.txt"))
-                .unwrap_or_default();
+        let splashes = "Beware the Blood Moon!\nHerobrine is watching...\n\
+                        Mutants rule the night!\nNo escape in Hardcore!";
         let seed = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
             .subsec_nanos() as usize;
         let splash_you = rolls_user_splash(
-            &splashes,
+            splashes,
             (seed as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ ((seed as u64) >> 7),
             (today.month(), today.day()),
         );
@@ -727,7 +738,7 @@ impl Title {
             toast: None,
             icons: RefCell::new(std::collections::HashMap::new()),
             uploaded_icon_slots: RefCell::new(std::collections::HashMap::new()),
-            splash: choose_splash(&splashes, seed, (today.month(), today.day())),
+            splash: choose_splash(splashes, seed, (today.month(), today.day())),
             splash_you,
             recent: std::cell::RefCell::new(None),
             rules: RefCell::new(None),
@@ -2326,6 +2337,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
         }
         match &self.mode {
             Mode::Main => {
+                draw_embers(atlas, batch, self.started.elapsed().as_secs_f32(), w, h);
                 draw_logo(atlas, batch, w);
                 if !hide_splash && let Some(splash) = self.splash.as_deref() {
                     let tw = HudBatch::text_width(atlas, splash);

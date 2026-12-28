@@ -2306,8 +2306,7 @@ impl HudRenderer {
         };
         let mut at = 0;
         while at < runs.len() {
-            let (end, is_depth, has_visible_depth) =
-                next_hud_pass(runs, at, self.zoom, size);
+            let (end, is_depth, has_visible_depth) = next_hud_pass(runs, at, self.zoom, size);
             if is_depth && !has_visible_depth {
                 at = end;
                 continue;
@@ -2351,8 +2350,7 @@ impl HudRenderer {
                     };
                     match &self.pack_text {
                         Some(pack_text) if *blend == Blend::Alpha => {
-                            for (part, text) in
-                                pack_text::text_runs(&batch.vertices, range.clone())
+                            for (part, text) in pack_text::text_runs(&batch.vertices, range.clone())
                             {
                                 if text {
                                     pack_text.draw(&mut pass, part);
@@ -3319,7 +3317,14 @@ mod tests {
         for shadow in [false, true] {
             let mut fast = HudBatch::new([640, 360]);
             let mut slow = HudBatch::new([640, 360]);
-            let a = fast.text(&atlas, "FPS: 120 (XYZ 10 / 64 / -5)", 12.0, 8.0, 0xFFAA_BBCC, shadow);
+            let a = fast.text(
+                &atlas,
+                "FPS: 120 (XYZ 10 / 64 / -5)",
+                12.0,
+                8.0,
+                0xFFAA_BBCC,
+                shadow,
+            );
             let t = crate::text::Text::literal("FPS: 120 (XYZ 10 / 64 / -5)");
             let b = slow.text_styled(&atlas, &t, 12.0, 8.0, 0xFFAA_BBCC, shadow);
             assert_eq!(a, b);
