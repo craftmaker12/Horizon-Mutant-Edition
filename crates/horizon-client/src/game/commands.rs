@@ -2029,6 +2029,8 @@ impl Game<'_> {
             ("mutant_warden", horizon_client::mobs::mutant::Kind::Warden),
             ("mutant_wither", horizon_client::mobs::mutant::Kind::Wither),
             ("spider_pig", horizon_client::mobs::mutant::Kind::SpiderPig),
+            ("mutant_cat", horizon_client::mobs::mutant::Kind::Cat),
+            ("mutant_hound", horizon_client::mobs::mutant::Kind::Dog),
             ("wildfire", horizon_client::mobs::mutant::Kind::Wildfire),
             ("mutant_blaze", horizon_client::mobs::mutant::Kind::Wildfire),
         ]

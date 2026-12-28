@@ -7,6 +7,7 @@ use super::render::Atlas;
 use super::{Mob, Part, Polygon, anim::Poses, brute};
 use crate::mesher::Vertex;
 
+mod beast_body;
 mod bodies;
 mod brute_body;
 
@@ -279,6 +280,10 @@ pub fn draw(
                 Kind::TamedSpiderPig => bodies::spider_pig(&pose, true, m.extra.saddled),
                 Kind::Web => bodies::web(&pose),
                 Kind::Wildfire => bodies::wildfire(&pose, mutant::broken_plates(m)),
+                Kind::Cat => beast_body::cat(&pose),
+                Kind::Dog => beast_body::hound(&pose, false),
+                Kind::TamedDog => beast_body::hound(&pose, true),
+                Kind::VoidOrb => beast_body::orb(m.age as f32 + alpha),
             }
         }
     };

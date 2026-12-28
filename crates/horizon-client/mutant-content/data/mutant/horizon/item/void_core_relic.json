@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:paper",
+  "components": {
+    "minecraft:item_model": "mutant:void_core_relic",
+    "minecraft:item_name": {
+      "translate": "item.mutant.void_core_relic"
+    }
+  },
+  "rarity": "epic",
+  "max_stack_size": 1
+}

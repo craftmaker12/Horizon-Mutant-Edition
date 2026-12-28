@@ -161,3 +161,27 @@ fn the_wildfire_turns_frontal_arrows_until_its_plates_break() {
     assert!(arrow_from(&mut m, 10.0, 9.0));
     assert!(m.health < hurt);
 }
+
+#[test]
+fn a_change_cannot_be_interrupted() {
+    let mut m = summoned(Kind::Cat);
+    mutant::beasts::start_morph(&mut m);
+    let health = m.health;
+    m.damage(
+        10.0,
+        Damage {
+            kind: DamageKind::PlayerAttack,
+            attacker: None,
+            from: None,
+        },
+    );
+    assert_eq!(m.health, health);
+}
+
+#[test]
+fn the_beasts_leave_corpses_and_the_orb_does_not() {
+    for kind in [Kind::Cat, Kind::Dog, Kind::TamedDog] {
+        assert!(mutant::leaves_corpse(&summoned(kind)), "{kind:?}");
+    }
+    assert!(!mutant::leaves_corpse(&summoned(Kind::VoidOrb)));
+}

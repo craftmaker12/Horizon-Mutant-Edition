@@ -81,6 +81,7 @@ mod horror;
 mod scepter;
 mod labs;
 mod progression;
+mod beasts;
 mod bundles;
 mod campfire;
 mod campfire_douse;
@@ -2653,6 +2654,8 @@ struct Game<'a> {
     spawn_scratch: natural_spawning::SpawnScratch,
     /// The mutants' night milestones in this world.
     mutant_progress: progression::Progress,
+    /// Void Pulls still dragging: where, and until which game time.
+    void_pulls: Vec<([f64; 3], i64)>,
     /// How far the milestone dread has set in, 0 to 1 (game/horror.rs).
     horror: f32,
     trident_model: Option<horizon_client::mobs::Part>,
@@ -11358,7 +11361,7 @@ impl Game<'_> {
         if self.spectator() {
             return false;
         }
-        if self.scepter_tap() {
+        if self.scepter_tap() || self.void_repel_swing() {
             return true;
         }
         // A painting nearer than the targeted block and mob breaks instead.
@@ -19122,6 +19125,7 @@ impl<'a> Game<'a> {
             spawners: Default::default(),
             spawn_scratch: Default::default(),
             mutant_progress: Default::default(),
+            void_pulls: Vec::new(),
             horror: 0.0,
             trident_model: prepared.trident_model,
             arrow_model: prepared.arrow_model,

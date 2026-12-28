@@ -33,6 +33,7 @@ impl Game<'_> {
         if self.world.game_time % 4 == 0 {
             self.tick_spider_bites();
         }
+        self.tick_beasts();
         if self.world.game_time % 20 == 7 {
             self.tick_mutant_night();
             self.tick_horror_traces();

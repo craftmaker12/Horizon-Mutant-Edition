@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "mutant:creeper_shard",
+    "minecraft:rotten_flesh",
+    "minecraft:egg"
+  ],
+  "result": {
+    "id": "mutant:mutant_cat_spawn_egg"
+  }
+}

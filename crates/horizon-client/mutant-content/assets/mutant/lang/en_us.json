@@ -42,5 +42,8 @@
   "item.mutant.mutant_dragon_heart": "Mutant Dragon Heart",
   "item.mutant.lab_note_1": "Lab Note: Subject B",
   "item.mutant.lab_note_2": "Lab Note: The Archer",
-  "item.mutant.lab_note_3": "Lab Note: The Deep"
+  "item.mutant.lab_note_3": "Lab Note: The Deep",
+  "item.mutant.mutant_cat_spawn_egg": "Mutant Cat Spawn Egg",
+  "item.mutant.mutant_hound_spawn_egg": "Mutant Hound Spawn Egg",
+  "item.mutant.void_core_relic": "Void Core Relic"
 }

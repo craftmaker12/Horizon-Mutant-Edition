@@ -4826,6 +4826,9 @@ impl Game<'_> {
         {
             let item = self.held().map(|h| h.item.to_string()).unwrap_or_default();
             let used = self.held().cloned();
+            if let Some(used) = self.interact_beast(index, &item) {
+                return Ok(used);
+            }
             if self.interact_leash(index, &item) {
                 if let Some(stack) = &used {
                     let target = self.mob_entity(&self.mobs[index]);
@@ -5765,6 +5768,13 @@ impl Game<'_> {
             "mutant:spider_pig_spawn_egg" => {
                 return Ok(self.use_mutant_egg(stack, MutantKind::SpiderPig));
             }
+            "mutant:mutant_cat_spawn_egg" => {
+                return Ok(self.use_mutant_egg(stack, MutantKind::Cat));
+            }
+            "mutant:mutant_hound_spawn_egg" => {
+                return Ok(self.use_mutant_egg(stack, MutantKind::Dog));
+            }
+            "mutant:void_core_relic" => return Ok(self.use_void_core(stack)),
             "mutant:creeper_minion_egg" => {
                 return Ok(self.use_mutant_egg(stack, MutantKind::TamedMinion));
             }

@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "mutant:mutant_bone",
+    "minecraft:rotten_flesh",
+    "minecraft:egg"
+  ],
+  "result": {
+    "id": "mutant:mutant_hound_spawn_egg"
+  }
+}

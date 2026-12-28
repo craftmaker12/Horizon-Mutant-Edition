@@ -69,6 +69,9 @@ pub fn item_uses_on_tap(item: &str) -> bool {
                 | "mutant:ancient_scepter"
                 | "mutant:wildfire_spawn_egg"
                 | "mutant:spider_pig_spawn_egg"
+                | "mutant:mutant_cat_spawn_egg"
+                | "mutant:mutant_hound_spawn_egg"
+                | "mutant:void_core_relic"
                 | "mutant:mutant_warden_spawn_egg"
                 | "mutant:mutant_wither_spawn_egg"
         )

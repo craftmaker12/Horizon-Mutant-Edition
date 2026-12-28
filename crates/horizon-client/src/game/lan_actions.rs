@@ -1752,6 +1752,7 @@ impl Game<'_> {
                 self.as_guest(host, conn, |g| {
                     g.swing_hand(Hand::Main, SwingAnimation::DEFAULT);
                     g.reset_attack_strength();
+                    g.void_repel_swing();
                 });
             }
             S::UseItemOn(p) => {

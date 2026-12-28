@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "mutant:endersoul_hand",
+    "mutant:mutant_dragon_heart",
+    "mutant:echo_core"
+  ],
+  "result": {
+    "id": "mutant:void_core_relic"
+  }
+}

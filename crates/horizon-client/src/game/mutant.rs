@@ -31,14 +31,14 @@ fn config() -> Config {
     })
 }
 
-fn is_mutant_boss(m: &horizon_client::mobs::Mob) -> bool {
+pub(super) fn is_mutant_boss(m: &horizon_client::mobs::Mob) -> bool {
     brute::is_brute(m) || mutant::kind_of(m).is_some_and(Kind::is_boss)
 }
 
 impl Game<'_> {
     /// Summons a mutant. False in peaceful or without its base mob.
     pub(super) fn summon_mutant(&mut self, kind: Kind, at: [f64; 3]) -> Option<u32> {
-        if self.ui.difficulty == 0 && kind != Kind::TamedMinion {
+        if self.ui.difficulty == 0 && !matches!(kind, Kind::TamedMinion | Kind::VoidOrb) {
             return None;
         }
         let id = self.spawn_mob(kind.base(), at, true)?;
@@ -126,6 +126,18 @@ impl Game<'_> {
             Action::FireShock { radius, damage } => {
                 self.wildfire_shock(mob, at, radius, damage);
             }
+            Action::Maul {
+                target,
+                damage,
+                heal,
+            } => self.beast_maul(mob, target, damage, heal),
+            Action::Bite {
+                radius,
+                damage,
+                bleed,
+            } => self.beast_bite(mob, at, radius, damage, bleed),
+            Action::Howl { at: prey } => self.beast_howl(at, prey),
+            Action::VoidBurst { pos, ahead } => self.void_burst(mob, pos, ahead),
             Action::Finish => {
                 self.mob_hits_mob(
                     mob,
@@ -563,6 +575,8 @@ impl Game<'_> {
                 ("mutant:necrotic_core", 1),
             ],
             Kind::SpiderPig | Kind::TamedSpiderPig => &[("minecraft:string", 3)],
+            Kind::Cat => &[("minecraft:string", 2), ("minecraft:rotten_flesh", 2)],
+            Kind::Dog => &[("minecraft:bone", 3), ("minecraft:rotten_flesh", 2)],
             Kind::Wildfire => {
                 self.audio
                     .play("minecraft:entity.blaze.death", Some(pos), 2.0, 0.5);

@@ -35,10 +35,14 @@ pub enum Kind {
     TamedSpiderPig,
     Web,
     Wildfire,
+    Cat,
+    Dog,
+    TamedDog,
+    VoidOrb,
 }
 
 impl Kind {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 17] = [
         Self::Skeleton,
         Self::Creeper,
         Self::Enderman,
@@ -52,6 +56,10 @@ impl Kind {
         Self::TamedSpiderPig,
         Self::Web,
         Self::Wildfire,
+        Self::Cat,
+        Self::Dog,
+        Self::TamedDog,
+        Self::VoidOrb,
     ];
 
     pub fn name(self) -> &'static str {
@@ -69,6 +77,10 @@ impl Kind {
             Self::TamedSpiderPig => "Tamed Spider Pig",
             Self::Web => "Sticky Web",
             Self::Wildfire => "Wildfire",
+            Self::Cat => "Mutant Cat",
+            Self::Dog => "Mutant Hound",
+            Self::TamedDog => "Loyal Mutant Hound",
+            Self::VoidOrb => "Void Orb",
         }
     }
 
@@ -84,6 +96,9 @@ impl Kind {
             Self::Wither => "wither_skeleton",
             Self::SpiderPig | Self::TamedSpiderPig => "pig",
             Self::Wildfire => "blaze",
+            Self::Cat => "cat",
+            Self::Dog | Self::TamedDog => "wolf",
+            Self::VoidOrb => "silverfish",
         }
     }
 
@@ -97,6 +112,9 @@ impl Kind {
             Self::Wither => Species::WitherSkeleton,
             Self::SpiderPig | Self::TamedSpiderPig => Species::Pig,
             Self::Wildfire => Species::Blaze,
+            Self::Cat => Species::Cat,
+            Self::Dog | Self::TamedDog => Species::Wolf,
+            Self::VoidOrb => Species::Silverfish,
         }
     }
 
@@ -115,6 +133,10 @@ impl Kind {
             Self::SpiderPig | Self::TamedSpiderPig => (2.25, 1.15, 0.75, 40.0, 0.22),
             Self::Web => (0.45, 0.45, 0.2, 1.0, 0.0),
             Self::Wildfire => (1.5, 2.6, 2.1, 200.0, 0.14),
+            Self::Cat => (1.1, 1.3, 1.0, 60.0, 0.24),
+            Self::Dog => (1.4, 1.7, 1.4, 90.0, 0.22),
+            Self::TamedDog => (1.4, 1.7, 1.4, 100.0, 0.22),
+            Self::VoidOrb => (0.55, 0.55, 0.28, 1.0, 0.0),
         }
     }
 
@@ -218,6 +240,18 @@ pub enum Action {
     Fireball { from: [f64; 3], target: [f64; 3] },
     /// The wildfire's ground slam: a blow that also sets players alight.
     FireShock { radius: f64, damage: f32 },
+    /// Claws into another mob; the attacker feeds by `heal`.
+    Maul { target: u32, damage: f32, heal: f32 },
+    /// A bite on players; `bleed` also slows and bleeds them.
+    Bite {
+        radius: f64,
+        damage: f32,
+        bleed: bool,
+    },
+    /// Mutants nearby learn where the prey is.
+    Howl { at: [f64; 3] },
+    /// The void orb breaks at `pos`; `ahead` is what stopped it.
+    VoidBurst { pos: [f64; 3], ahead: [f64; 3] },
     /// The critical state is over: the mutant dies now.
     Finish,
 }
@@ -239,6 +273,7 @@ pub enum State {
     Staggered,
 }
 
+pub mod beasts;
 mod classic;
 mod wildfire;
 pub use wildfire::{PLATE_HEALTH, PLATES, broken_plates};
@@ -466,7 +501,7 @@ fn set_kind(m: &mut Mob, kind: Kind) {
     own.step_height = 1.0;
     own.gravity = if matches!(
         kind,
-        Kind::Boulder | Kind::Web | Kind::Wither | Kind::Wildfire
+        Kind::Boulder | Kind::Web | Kind::Wither | Kind::Wildfire | Kind::VoidOrb
     ) {
         0.0
     } else {
@@ -492,7 +527,12 @@ pub fn ensure(m: &mut Mob) {
         m.persistent = kind.is_boss()
             || matches!(
                 kind,
-                Kind::TamedMinion | Kind::SpiderPig | Kind::TamedSpiderPig
+                Kind::TamedMinion
+                    | Kind::SpiderPig
+                    | Kind::TamedSpiderPig
+                    | Kind::Cat
+                    | Kind::Dog
+                    | Kind::TamedDog
             );
     }
 }
@@ -501,7 +541,7 @@ pub fn ensure(m: &mut Mob) {
 pub fn transform(m: &mut Mob, kind: Kind) {
     m.custom_name = Some(kind.name().to_owned());
     m.custom_name_text = None;
-    m.name_visible = kind.is_boss() || kind == Kind::TamedSpiderPig;
+    m.name_visible = kind.is_boss() || matches!(kind, Kind::TamedSpiderPig | Kind::TamedDog);
     m.extra.head = None;
     m.extra.chest = None;
     m.extra.legs = None;
@@ -585,6 +625,7 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
     match kind {
         Kind::Boulder => return boulder(m, w, events),
         Kind::Web => return classic::web(m, w, events),
+        Kind::VoidOrb => return beasts::orb(m, w, events),
         _ => {}
     }
     let mut tactics = m.extra.mutant.tactics;
@@ -592,6 +633,8 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
         Kind::TamedMinion | Kind::TamedSpiderPig => hostile_near(m, w),
         // The warden is blind: only what it has heard, or what touches it.
         Kind::Warden => classic::hear(m, &mut tactics, w),
+        // The beasts choose their own prey.
+        Kind::Cat | Kind::Dog | Kind::TamedDog => None,
         Kind::SpiderPig if m.age >= m.extra.mutant.angry_until => None,
         _ => sense(m, &mut tactics, w),
     };
@@ -617,7 +660,11 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
         Kind::Wildfire => {
             wildfire::ai_step(m, &mut tactics, target, &mut velocity, events);
         }
-        Kind::Boulder | Kind::Web => {}
+        Kind::Cat => beasts::cat(m, &mut tactics, w, &mut velocity, events),
+        Kind::Dog | Kind::TamedDog => {
+            beasts::hound(m, &mut tactics, w, &mut velocity, events);
+        }
+        Kind::Boulder | Kind::Web | Kind::VoidOrb => {}
     }
     if m.fluids.in_water {
         velocity.y = 0.1;
@@ -1141,7 +1188,15 @@ pub const CORPSE_TICKS: i32 = 900;
 pub fn leaves_corpse(m: &Mob) -> bool {
     super::brute::is_brute(m)
         || kind_of(m)
-            .is_some_and(|k| k.is_boss() || matches!(k, Kind::SpiderPig | Kind::TamedSpiderPig))
+            .is_some_and(|k| k.is_boss()
+                || matches!(
+                    k,
+                    Kind::SpiderPig
+                        | Kind::TamedSpiderPig
+                        | Kind::Cat
+                        | Kind::Dog
+                        | Kind::TamedDog
+                ))
 }
 
 /// A corpse lies still: no walking, and a flyer drops to the ground.
@@ -1164,6 +1219,12 @@ pub fn accept_damage(m: &mut Mob, amount: f32, source: &Damage) -> bool {
     };
     if source.kind.bypasses_invulnerability() || matches!(source.kind, DamageKind::OutOfWorld) {
         return true;
+    }
+    if kind == Kind::VoidOrb
+        || (m.extra.mutant.state == State::Spawning
+            && matches!(kind, Kind::Cat | Kind::Dog | Kind::TamedDog))
+    {
+        return false;
     }
     if m.extra.mutant.state == State::Critical {
         return false;
@@ -1198,7 +1259,9 @@ pub fn after_damage(m: &mut Mob, source: &Damage) {
     if let Some(from) = source.from {
         let age = m.age;
         m.extra.mutant.tactics.hear(from, age);
-        if kind == Kind::SpiderPig {
+        if kind == Kind::SpiderPig
+            || (kind == Kind::Cat && !matches!(source.attacker, Some(super::Who::Mob(_))))
+        {
             m.extra.mutant.angry_until = age + 400;
         }
     }

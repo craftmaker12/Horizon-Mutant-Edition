@@ -44,6 +44,9 @@
     "mutant:mutant_dragon_heart",
     "mutant:lab_note_1",
     "mutant:lab_note_2",
-    "mutant:lab_note_3"
+    "mutant:lab_note_3",
+    "mutant:mutant_cat_spawn_egg",
+    "mutant:mutant_hound_spawn_egg",
+    "mutant:void_core_relic"
   ]
 }
