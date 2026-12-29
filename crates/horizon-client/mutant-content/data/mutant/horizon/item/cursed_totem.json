@@ -5,7 +5,7 @@
     "minecraft:item_model": "mutant:cursed_totem",
     "minecraft:item_name": {
       "translate": "item.mutant.cursed_totem"
-    },
-    "minecraft:rarity": "epic"
-  }
+    }
+  },
+  "rarity": "epic"
 }
