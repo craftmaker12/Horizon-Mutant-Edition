@@ -796,7 +796,7 @@ fn decoration_rotation(nether: bool, game_time: i64, y_rot: f64) -> u8 {
     }
 }
 impl Game<'_> {
-    fn dimension_id(&self) -> &'static str {
+    pub(super) fn dimension_id(&self) -> &'static str {
         match self.dim {
             super::Dim::Nether => "minecraft:the_nether",
             super::Dim::End => "minecraft:the_end",
@@ -1228,7 +1228,7 @@ impl Game<'_> {
             }
         }
     }
-    fn give_or_drop_stack(&mut self, stack: ItemStack) {
+    pub(super) fn give_or_drop_stack(&mut self, stack: ItemStack) {
         if let Some(rest) = self.give(stack)
             && let Some(eye) = self.eye_position()
         {

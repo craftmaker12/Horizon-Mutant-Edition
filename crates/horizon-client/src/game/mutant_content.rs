@@ -262,6 +262,13 @@ pub(super) fn install(here: &Path) -> std::io::Result<PathBuf> {
         "assets/mutant/textures/item/dragon_sovereign_wings.png",
         "data/mutant/horizon/item/dragon_sovereign_wings.json",
         "data/mutant/recipe/dragon_sovereign_wings.json",
+        "assets/mutant/textures/item/cursed_totem.png",
+        "assets/mutant/textures/item/cursed_totem_3d.png",
+        "assets/mutant/items/cursed_totem.json",
+        "assets/mutant/models/item/cursed_totem.json",
+        "assets/mutant/models/item/cursed_totem_3d.json",
+        "data/mutant/horizon/item/cursed_totem.json",
+        "data/mutant/recipe/cursed_totem.json",
         "horizon-mod.toml",
     ] {
         let file = root.join(path);

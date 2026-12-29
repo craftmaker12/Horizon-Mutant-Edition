@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "mutant:necrotic_core",
+    "mutant:brute_remains",
+    "mutant:mutant_bone",
+    "minecraft:redstone_block"
+  ],
+  "result": {
+    "id": "mutant:cursed_totem"
+  }
+}

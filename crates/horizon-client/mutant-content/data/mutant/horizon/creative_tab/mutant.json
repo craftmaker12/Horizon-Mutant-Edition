@@ -50,6 +50,7 @@
     "mutant:void_core_relic",
     "mutant:brute_serum",
     "mutant:wither_serum",
-    "mutant:dragon_sovereign_wings"
+    "mutant:dragon_sovereign_wings",
+    "mutant:cursed_totem"
   ]
 }

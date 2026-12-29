@@ -1,16 +1,14 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "minecraft:crafting_shapeless",
   "category": "equipment",
-  "pattern": [
-    " I ",
-    "RCR",
-    " I "
+  "ingredients": [
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:iron_ingot",
+    "minecraft:redstone",
+    "minecraft:emerald"
   ],
-  "key": {
-    "I": "minecraft:iron_ingot",
-    "R": "minecraft:redstone",
-    "C": "minecraft:compass"
-  },
   "result": {
     "id": "mutant:mutant_tracker"
   }

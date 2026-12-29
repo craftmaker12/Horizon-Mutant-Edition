@@ -5,31 +5,13 @@ use horizon_client::items::ItemStack;
 use horizon_client::mobs::Damage;
 use horizon_client::mobs::brute::is_brute;
 use horizon_client::mobs::mutant::{self, Kind};
-use horizon_client::text::Text;
 use horizon_core::geometry::Vec3;
 use horizon_core::random::RandomSource;
 
-const TRACKER_RANGE: f64 = 256.0;
 const BAR_RANGE: f64 = 24.0;
 const SLAM_RADIUS: f64 = 6.0;
 const SLAM_DAMAGE: f32 = 8.0;
 const SLAM_LIFT: f64 = 0.85;
-
-/// The eight-point compass direction of an offset; north is -z.
-fn compass(dx: f64, dz: f64) -> &'static str {
-    const NAMES: [&str; 8] = [
-        "North",
-        "North-East",
-        "East",
-        "South-East",
-        "South",
-        "South-West",
-        "West",
-        "North-West",
-    ];
-    let turn = dx.atan2(-dz).to_degrees().rem_euclid(360.0);
-    NAMES[((turn + 22.5) / 45.0) as usize % 8]
-}
 
 /// The name of a boss mutant, the brute among them.
 fn boss_name(m: &horizon_client::mobs::Mob) -> Option<&'static str> {
@@ -110,47 +92,6 @@ impl Game<'_> {
         if !self.creative {
             self.consume_held();
         }
-        true
-    }
-
-    /// Pings the nearest loaded brute and names where it is on the action bar.
-    pub(super) fn use_mutant_tracker(&mut self) -> bool {
-        let Some(from) = self.player.as_ref().map(|p| p.position) else {
-            return false;
-        };
-        let nearest = self
-            .mobs
-            .iter()
-            .filter(|m| m.alive())
-            .filter_map(|m| Some((boss_name(m)?, m)))
-            .map(|(name, m)| (m.position.distance_squared(from).sqrt(), m.position, name))
-            .filter(|(d, ..)| *d <= TRACKER_RANGE)
-            .min_by(|a, b| a.0.total_cmp(&b.0));
-        let (line, pitch) = match nearest {
-            Some((distance, at, name)) => (
-                format!(
-                    "{name} detected: {}m {}",
-                    distance.round(),
-                    compass(at.x - from.x, at.z - from.z)
-                ),
-                1.8,
-            ),
-            None => ("No mutant nearby".to_owned(), 0.6),
-        };
-        let line = Text::literal(line);
-        match self.lan_acting_uuid {
-            Some(uuid) => {
-                self.native_action_bar(uuid, line);
-            }
-            None => self.titles.set_overlay(line, false),
-        }
-        self.audio.play(
-            "minecraft:block.note_block.pling",
-            Some([from.x, from.y, from.z]),
-            1.0,
-            pitch,
-        );
-        self.swing_arm();
         true
     }
 

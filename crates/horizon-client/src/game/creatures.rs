@@ -861,6 +861,7 @@ impl Game<'_> {
         self.tick_raids();
         self.tick_mutant_progression();
         self.tick_mutant_noise();
+        self.tick_endgame();
         horizon_client::spans::time("tick_creature_entities", || self.tick_creature_entities())
     }
     /// `DistanceManager.inEntityTickingRange` in an entity-ticking chunk
@@ -1301,7 +1302,23 @@ impl Game<'_> {
         if let Some(player) = player.filter(|_| m.extra.leash.is_some()) {
             self.lead_killers.insert(m.id, (player, self.dim));
         }
-        self.drop_death_loot(&mut dying, player, by_player, killer_entity, consumed, pos);
+        self.drop_death_loot(
+            &mut dying,
+            player,
+            by_player,
+            killer_entity.clone(),
+            consumed,
+            pos,
+        );
+        if by_player && self.endgame_kill(m, pos) {
+            self.drop_death_loot(&mut dying, player, by_player, killer_entity, consumed, pos);
+            if let Some(kind) = horizon_client::mobs::mutant::kind_of(m) {
+                self.mutant_loot(kind, pos, consumed);
+            }
+            if horizon_client::mobs::brute::is_brute(m) {
+                self.brute_loot(pos, consumed);
+            }
+        }
         self.create_wither_rose(m);
         if horizon_client::mobs::brute::is_brute(m) {
             self.brute_loot(pos, consumed);
@@ -3187,8 +3204,10 @@ impl Game<'_> {
         };
         // Void Ward: the best worn level takes 15% each off booms, withering
         // and blasts.
-        let amount = if matches!(damage_type, "minecraft:sonic_boom" | "minecraft:wither_skull")
-            || damage_type == "minecraft:wither"
+        let amount = if matches!(
+            damage_type,
+            "minecraft:sonic_boom" | "minecraft:wither_skull"
+        ) || damage_type == "minecraft:wither"
             || damage_type.contains("explosion")
         {
             let level = self
@@ -5800,6 +5819,7 @@ impl Game<'_> {
             "mutant:mutant_tracker" => return Ok(self.use_mutant_tracker()),
             "mutant:hulk_hammer" => return Ok(self.use_hulk_hammer(stack)),
             scepter::ITEM => return Ok(self.use_scepter()),
+            super::endgame::TOTEM => return Ok(self.use_cursed_totem()),
             _ if item.ends_with("_spawn_egg") => return self.use_spawn_egg(stack),
             _ => match horizon_client::projectiles::thrown_by_item(item) {
                 Some(t) => ProjectileKind::Thrown(t),

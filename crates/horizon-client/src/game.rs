@@ -223,6 +223,7 @@ mod native_hooks;
 use android_bundled::{
     official_minimap, official_recipes, official_recipes_glue, official_zoom, smartf3,
 };
+mod endgame;
 mod mutant_content;
 mod native_lifecycle;
 mod native_menus;
@@ -2655,6 +2656,7 @@ struct Game<'a> {
     spawn_scratch: natural_spawning::SpawnScratch,
     /// The mutants' night milestones in this world.
     mutant_progress: progression::Progress,
+    endgame: endgame::State,
     /// Void Pulls still dragging: where, and until which game time.
     void_pulls: Vec<([f64; 3], i64)>,
     /// How far the milestone dread has set in, 0 to 1 (game/horror.rs).
@@ -5837,6 +5839,10 @@ impl Game<'_> {
                 self.swing_arm();
                 return Ok(true);
             }
+            if self.use_bounty_board(hit.pos, held.as_ref()) {
+                self.swing_arm();
+                return Ok(true);
+            }
             if self.use_lectern(hit.pos, held.as_ref()) {
                 self.swing_arm();
                 return Ok(true);
@@ -8480,6 +8486,7 @@ impl Game<'_> {
             Screen::Inventory => {
                 self.draw_inventory(&mut batch);
                 self.draw_mod_browser(&mut batch);
+                self.draw_guide(&mut batch);
             }
             Screen::Creative => {
                 self.draw_creative(&mut batch);
@@ -9871,6 +9878,10 @@ impl Game<'_> {
     fn inventory_press(&mut self, right: bool) {
         use horizon_client::container_screen::Target;
         use horizon_client::menu::Input;
+        if self.guide_press() {
+            self.inv_clicks.skip_release();
+            return;
+        }
         if self.mod_browser_press(right) {
             return;
         }
@@ -11520,7 +11531,7 @@ impl Game<'_> {
                     .filter(|&l| l > 0)
             {
                 self.apply_effect_action(horizon_client::effects::EffectAction::Heal(
-                    level.min(2) as f32,
+                    level.min(2) as f32
                 ));
             }
             if crit {
@@ -15279,6 +15290,7 @@ impl Game<'_> {
         horizon_client::environment::apply_weather(&mut sky, rain, thunder);
         self.end_flash_sky(&mut sky, alpha);
         self.horror_sky(&mut sky);
+        self.blood_sky(&mut sky);
         if self.flash > 0 && !self.settings.file.bool("hideLightningFlashes") {
             // ClientLevel's flash layer while skyFlashTime > 0: the sky colour
             // moves 22% of the way to (0.8, 0.8, 1.0).
@@ -19193,6 +19205,7 @@ impl<'a> Game<'a> {
             spawners: Default::default(),
             spawn_scratch: Default::default(),
             mutant_progress: Default::default(),
+            endgame: Default::default(),
             void_pulls: Vec::new(),
             horror: 0.0,
             trident_model: prepared.trident_model,

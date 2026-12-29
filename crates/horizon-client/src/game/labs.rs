@@ -39,6 +39,17 @@ fn chosen(seed: i64, cx: i32, cz: i32) -> bool {
     cx.rem_euclid(REGION) as u64 == h % span && cz.rem_euclid(REGION) as u64 == (h >> 20) % span
 }
 
+/// The closest chunk a lab may stand in, for a world with none seen yet.
+pub(super) fn nearest_site(seed: i64, from: [i32; 3]) -> [i32; 3] {
+    let (cx, cz) = (from[0] >> 4, from[2] >> 4);
+    let found = (-REGION * 2..=REGION * 2)
+        .flat_map(|x| (-REGION * 2..=REGION * 2).map(move |z| (cx + x, cz + z)))
+        .filter(|(x, z)| chosen(seed, *x, *z))
+        .min_by_key(|(x, z)| (x - cx).pow(2) + (z - cz).pow(2))
+        .unwrap_or((cx, cz));
+    [found.0 * 16 + 7, from[1], found.1 * 16 + 7]
+}
+
 impl Game<'_> {
     /// Called once for each newly generated chunk.
     pub(super) fn maybe_build_mutant_lab(&mut self, cx: i32, cz: i32) {
@@ -66,6 +77,7 @@ impl Game<'_> {
             return;
         }
         self.build_mutant_lab([x, y, z]);
+        self.record_lab([x, y, z]);
     }
 
     /// The height a floor would lie at: the first open block over the ground,

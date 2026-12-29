@@ -245,7 +245,15 @@ impl Game<'_> {
         None
     }
 
-    fn in_structure(&self, pos: [i32; 3], name: &str) -> bool {
+    pub(super) fn milestones_cleared(&mut self) -> bool {
+        self.load_progress();
+        let all = (1..=25)
+            .filter_map(|n| due(n, 0))
+            .fold(0, |m, (_, b)| m | b);
+        self.mutant_progress.met & all == all
+    }
+
+    pub(super) fn in_structure(&self, pos: [i32; 3], name: &str) -> bool {
         self.structures_reaching_where(pos, &|id| id.contains(name))
             .into_iter()
             .any(|(_, inside)| inside)

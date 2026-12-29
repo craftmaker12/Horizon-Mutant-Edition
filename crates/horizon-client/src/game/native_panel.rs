@@ -399,6 +399,9 @@ impl Game<'_> {
     /// (its search box, page arrows, items or empty space; a click there
     /// never throws the carried stack).
     pub(super) fn mod_browser_press(&mut self, right: bool) -> bool {
+        if self.guide_press() {
+            return true;
+        }
         let Some(owner) = self.browser_sync() else {
             return false;
         };
