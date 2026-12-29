@@ -501,6 +501,11 @@ impl Game<'_> {
             .collect();
         reg.effects.sort();
         reg.enchantments = list("data/minecraft/enchantment");
+        reg.enchantments.extend(
+            horizon_client::enchant::MUTANT_ENCHANTMENTS
+                .iter()
+                .map(|(path, _)| format!("mutant:{path}")),
+        );
         reg.structures = list("data/minecraft/worldgen/structure");
         reg.biomes = list("data/minecraft/worldgen/biome");
         reg.clocks = list("data/minecraft/world_clock");

@@ -184,6 +184,15 @@ impl Game<'_> {
     /// the weapon's `armor_effectiveness` enchantments (Breach) thin its armor.
     pub(super) fn hurt_by_player(&mut self, index: usize, amount: f32, source: Damage) -> bool {
         let held = self.held().cloned();
+        // Mutant Slayer: 3 extra per level against every mutant.
+        let amount = if self.mobs[index].kind.id.starts_with("mutant:") {
+            let level = held
+                .as_ref()
+                .map_or(0, |s| s.enchantment_level("mutant:mutant_slayer"));
+            amount + 3.0 * level as f32
+        } else {
+            amount
+        };
         let aim = self.attacker_aim(source.attacker);
         let kind = self.mobs[index].kind.id.clone();
         let ctx = EffectContext {

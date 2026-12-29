@@ -3185,6 +3185,23 @@ impl Game<'_> {
         } else {
             amount
         };
+        // Void Ward: the best worn level takes 15% each off booms, withering
+        // and blasts.
+        let amount = if matches!(damage_type, "minecraft:sonic_boom" | "minecraft:wither_skull")
+            || damage_type == "minecraft:wither"
+            || damage_type.contains("explosion")
+        {
+            let level = self
+                .armor
+                .iter()
+                .flatten()
+                .map(|s| s.enchantment_level("mutant:void_ward"))
+                .max()
+                .unwrap_or(0);
+            amount * (1.0 - 0.15 * level.min(3) as f32)
+        } else {
+            amount
+        };
         let blocking = self.player_blocking(from, damage_type, false);
         let raised = blocking.is_some();
         // Melee: the attacker stands at `from` (another player's hit has no mob behind it).

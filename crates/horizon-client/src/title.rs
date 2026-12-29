@@ -635,16 +635,33 @@ fn world_narration(world: &WorldEntry) -> String {
     };
     narration_text("narrator.select", &[&entry])
 }
-/// Crimson embers drifting up over the title painting: 36 small quads.
+/// Crimson embers drifting up over the title painting: 56 glowing quads.
 fn draw_embers(atlas: &HudAtlas, batch: &mut HudBatch, time: f32, w: f32, h: f32) {
-    for i in 0..36u8 {
+    for i in 0..56u8 {
         let seed = f32::from(i) * 0.618_034;
         let rise = (seed * 7.0 + time * (0.02 + 0.03 * seed.fract())).fract();
         let x = (seed * 13.0).fract() * w + (time * 0.7 + seed * 6.0).sin() * 8.0;
-        let alpha = ((1.0 - rise) * 170.0) as u8;
+        let y = h * (1.0 - rise);
+        let flicker = 0.8 + 0.2 * (time * 5.0 + seed * 11.0).sin();
+        let alpha = ((1.0 - rise) * 170.0 * flicker) as u8;
         let size = if i % 5 == 0 { 2.0 } else { 1.0 };
-        batch.fill(atlas, x, h * (1.0 - rise), size, size, rgba(220, 40, 30, alpha));
+        batch.fill(
+            atlas,
+            x - 1.0,
+            y - 1.0,
+            size + 2.0,
+            size + 2.0,
+            rgba(160, 10, 10, alpha / 4),
+        );
+        batch.fill(atlas, x, y, size, size, rgba(235, 55, 35, alpha));
     }
+}
+
+/// How far left of its place a title button still is, `time` seconds after the
+/// screen opened: a cubic ease out, each row a little behind the one above.
+fn slide_in(time: f32, row: f32, width: f32) -> f32 {
+    let t = ((time - row * 0.001) / 0.5).clamp(0.0, 1.0);
+    -(1.0 - t).powi(3) * width
 }
 
 fn choose_splash(text: &str, index: usize, date: (u32, u32)) -> Option<String> {
@@ -749,6 +766,12 @@ impl Title {
             preparing: false,
             reopen_data_packs: false,
         }
+    }
+    /// Android's quick launch: the newest world that can be opened.
+    fn last_world(&self) -> Option<WorldEntry> {
+        self.recent_worlds()
+            .into_iter()
+            .find(|w| !w.locked && !w.corrupted)
     }
     /// Vanilla bypasses the selector when there are no saves.
     pub fn enter_singleplayer(&mut self) {
@@ -1652,6 +1675,15 @@ impl Title {
                         2,
                     ),
                 ];
+                // The phone build has no Realms: that row launches the last world.
+                if cfg!(target_os = "android")
+                    && self.last_world().is_some()
+                    && let Some(button) = buttons.get_mut(2)
+                {
+                    button.label = "Play Last World".into();
+                    button.enabled = true;
+                    button.id = 8;
+                }
                 // CommonButtons' icon buttons; Horizon's Join a Friend (an
                 // invite code) sits behind vanilla's Friends button.
                 for (i, (key, plain, id, icon)) in [
@@ -2999,7 +3031,11 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
                 cursor,
             ),
         }
-        for b in self.buttons(w, h) {
+        for mut b in self.buttons(w, h) {
+            // Drawn sliding in; presses use the resting place.
+            if matches!(self.mode, Mode::Main) {
+                b.x += slide_in(self.started.elapsed().as_secs_f32(), b.y, w / 2.0);
+            }
             crate::widgets::record(&b.label, [b.x, b.y, b.w, 20.0], b.enabled);
             let inside =
                 cursor.0 >= b.x && cursor.0 < b.x + b.w && cursor.1 >= b.y && cursor.1 < b.y + 20.0;
@@ -3227,6 +3263,13 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
                 Action::None
             }
             (Mode::Main, Some(2)) => Action::Quit,
+            (Mode::Main, Some(8)) => {
+                self.focused_button = None;
+                match self.last_world() {
+                    Some(world) => self.play(world),
+                    None => Action::None,
+                }
+            }
             (Mode::BanNotice(_), Some(id @ 120..=122)) => {
                 // BanNoticeScreens' callback: Open in Browser opens the link, Copy copies it
                 // and answers no; all of them run `next`.

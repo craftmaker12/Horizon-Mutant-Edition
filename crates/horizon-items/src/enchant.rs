@@ -144,6 +144,23 @@ pub fn level_name(level: u32) -> String {
         .map_or_else(|| level.to_string(), |s| (*s).to_owned())
 }
 
+/// Horizon: Mutant Edition's own enchantments, as (path, definition). Their
+/// namespace sorts after `minecraft`, so vanilla's network ids do not move.
+pub const MUTANT_ENCHANTMENTS: [(&str, &str); 3] = [
+    (
+        "mutant_slayer",
+        r##"{"description":{"translate":"enchantment.mutant.mutant_slayer","fallback":"Mutant Slayer"},"max_level":5,"weight":5,"anvil_cost":2,"min_cost":{"base":5,"per_level_above_first":6},"max_cost":{"base":25,"per_level_above_first":8},"supported_items":"#minecraft:enchantable/weapon","slots":["mainhand"],"effects":{}}"##,
+    ),
+    (
+        "siphon_strike",
+        r##"{"description":{"translate":"enchantment.mutant.siphon_strike","fallback":"Siphon Strike"},"max_level":2,"weight":2,"anvil_cost":4,"min_cost":{"base":15,"per_level_above_first":10},"max_cost":{"base":50,"per_level_above_first":10},"supported_items":"#minecraft:enchantable/weapon","slots":["mainhand"],"effects":{}}"##,
+    ),
+    (
+        "void_ward",
+        r##"{"description":{"translate":"enchantment.mutant.void_ward","fallback":"Void Ward"},"max_level":3,"weight":3,"anvil_cost":4,"min_cost":{"base":8,"per_level_above_first":9},"max_cost":{"base":35,"per_level_above_first":9},"supported_items":"#minecraft:enchantable/armor","slots":["armor"],"effects":{}}"##,
+    ),
+];
+
 impl Enchantments {
     pub fn load(root: &Path) -> Self {
         Self::load_with(root, &horizon_world::loot::PackOverlay::NONE)
@@ -171,6 +188,15 @@ impl Enchantments {
                             .map(str::to_owned),
                     );
                 }
+            }
+        }
+        for tag in ["in_enchanting_table", "tradeable", "on_random_loot", "non_treasure"] {
+            if let Some(values) = raw_tags.get_mut(tag) {
+                values.extend(
+                    MUTANT_ENCHANTMENTS
+                        .iter()
+                        .map(|(path, _)| format!("mutant:{path}")),
+                );
             }
         }
         let tags: HashMap<String, Vec<Arc<str>>> = raw_tags
@@ -206,6 +232,11 @@ impl Enchantments {
                 {
                     files.insert(format!("minecraft:{stem}"), v);
                 }
+            }
+        }
+        for (path, json) in MUTANT_ENCHANTMENTS {
+            if let Ok(v) = serde_json::from_str(json) {
+                files.insert(format!("mutant:{path}"), v);
             }
         }
         let lang: HashMap<String, String> = fs::read(root.join("assets/minecraft/lang/en_us.json"))
@@ -252,6 +283,7 @@ impl Enchantments {
                 description: lang
                     .get(key)
                     .cloned()
+                    .or_else(|| v["description"]["fallback"].as_str().map(str::to_owned))
                     .unwrap_or_else(|| id.trim_start_matches("minecraft:").replace('_', " ")),
                 description_key: key.to_owned(),
                 max_level: v["max_level"].as_u64().unwrap_or(1) as u32,

@@ -11343,6 +11343,62 @@ impl Game<'_> {
         scale > 0.9 && falling && !restricted
     }
     /// Player.attack with the attack-strength charge, crits and knockback.
+    /// Bedrock-style bridging: looking down and walking with use held, the
+    /// face of the block underfoot that a new block goes against.
+    fn bridge_hit(&self) -> Option<Hit> {
+        let player = self.player.as_ref()?;
+        if !self.right
+            || self.pitch < 45.0
+            || self.spectator()
+            || !player.ground.on_ground
+            || !self
+                .held()
+                .and_then(|s| self.items().get(&s.item))
+                .is_some_and(|i| i.block.is_some())
+        {
+            return None;
+        }
+        let (position, velocity) = (player.position, player.velocity);
+        if velocity.x.abs().max(velocity.z.abs()) < 0.02 {
+            return None;
+        }
+        let (dx, dz) = if velocity.x.abs() > velocity.z.abs() {
+            (velocity.x.signum() as i32, 0)
+        } else {
+            (0, velocity.z.signum() as i32)
+        };
+        let y = (position.y - 0.5).floor() as i32;
+        let ahead = [
+            (position.x + f64::from(dx) * 0.8).floor() as i32,
+            y,
+            (position.z + f64::from(dz) * 0.8).floor() as i32,
+        ];
+        let support = [ahead[0] - dx, y, ahead[2] - dz];
+        let replaceable = |p: [i32; 3]| {
+            self.res
+                .facts()
+                .get(self.world.block(p[0], p[1], p[2]))
+                .replaceable
+        };
+        if !replaceable(ahead)
+            || replaceable(support)
+            || self
+                .world
+                .block_entities
+                .contains_key(&(support[0], support[1], support[2]))
+        {
+            return None;
+        }
+        Some(Hit {
+            pos: support,
+            face: [dx, 0, dz],
+            point: [
+                f64::from(support[0]) + 0.5 + f64::from(dx) * 0.5,
+                f64::from(y) + 0.5,
+                f64::from(support[2]) + 0.5 + f64::from(dz) * 0.5,
+            ],
+        })
+    }
     fn attack(&mut self) -> bool {
         if self.spectator() {
             return false;
@@ -11456,6 +11512,17 @@ impl Game<'_> {
             );
             self.stats
                 .custom("damage_dealt", (actual * 10.0).round() as i32);
+            // Siphon Strike: a critical hit gives back one health per level.
+            if crit
+                && let Some(level) = self
+                    .held()
+                    .map(|s| s.enchantment_level("mutant:siphon_strike"))
+                    .filter(|&l| l > 0)
+            {
+                self.apply_effect_action(horizon_client::effects::EffectAction::Heal(
+                    level.min(2) as f32,
+                ));
+            }
             if crit {
                 self.critical_hit(
                     self.lan_acting,
@@ -15466,7 +15533,12 @@ impl Game<'_> {
                     self.started.elapsed().as_secs_f32(),
                     self.settings.file.double("panoramaScrollSpeed") as f32,
                 ),
-                10.0,
+                // The phone build's title camera sways slowly up and down.
+                if cfg!(target_os = "android") {
+                    10.0 + (self.started.elapsed().as_secs_f32() * 0.15).sin() * 4.0
+                } else {
+                    10.0
+                },
             )
         } else {
             (view_yaw, view_pitch)

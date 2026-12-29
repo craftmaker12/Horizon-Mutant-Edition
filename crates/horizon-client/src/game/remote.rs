@@ -8046,6 +8046,16 @@ impl Game<'_> {
         if !ready {
             return;
         }
+        // Bridging places every 2 ticks (0.1 s).
+        if self.use_delay == 0
+            && self.using.is_none()
+            && let Some(hit) = self.bridge_hit()
+        {
+            self.forced_hit = Some(hit);
+            self.remote_use();
+            self.forced_hit = None;
+            self.use_delay = 2;
+        }
         // MultiPlayerGameMode.tick syncs the carried slot before keybinds.
         let carried_changed = self.remote.as_mut().is_some_and(|r| {
             if r.carried == Some(self.selected) {

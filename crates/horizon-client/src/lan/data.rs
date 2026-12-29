@@ -227,6 +227,14 @@ impl SyncData {
                 pack_entries(path, overlay, &mut entries);
             }
             file_order(&mut entries);
+            // Appended after the game's own, so their ids stay put.
+            if *key == "minecraft:enchantment" {
+                for (path, json) in crate::enchant::MUTANT_ENCHANTMENTS {
+                    if let Ok(value) = serde_json::from_str(json) {
+                        entries.push((("mutant".to_owned(), path.to_owned()), value, true));
+                    }
+                }
+            }
             let mut e = Entries {
                 names: Vec::new(),
                 json: Vec::new(),

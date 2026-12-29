@@ -2098,7 +2098,9 @@ impl Settings {
         match c {
             Control::Offhand => self.offhand_button,
             Control::Shield => self.shield_button && !self.visible(Control::Use),
-            Control::Attack | Control::Use => self.crosshair(),
+            // Phones keep the Attack / Smash button in every touch mode.
+            Control::Attack => cfg!(target_os = "android") || self.crosshair(),
+            Control::Use => self.crosshair(),
             Control::Sprint => {
                 self.sprint_button && self.mode != Mode::Dpad && !self.sprint_with_joystick
             }
