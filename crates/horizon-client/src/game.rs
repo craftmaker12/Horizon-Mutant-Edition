@@ -153,6 +153,7 @@ mod item_particles;
 mod item_use;
 mod jigsaw_blocks;
 mod jigsaw_edit;
+mod genes;
 mod juice;
 mod jukebox;
 mod key_focus;
@@ -2658,6 +2659,7 @@ struct Game<'a> {
     /// The mutants' night milestones in this world.
     mutant_progress: progression::Progress,
     juice: juice::Juice,
+    genes: genes::Genes,
     endgame: endgame::State,
     /// Void Pulls still dragging: where, and until which game time.
     void_pulls: Vec<([f64; 3], i64)>,
@@ -5837,6 +5839,10 @@ impl Game<'_> {
             && let Some(hit) = block_hit
         {
             let held = self.held().cloned();
+            if self.use_gene_block(hit.pos) {
+                self.swing_arm();
+                return Ok(true);
+            }
             if self.use_warden_ritual(hit.pos, held.as_ref()) {
                 self.swing_arm();
                 return Ok(true);
@@ -13645,7 +13651,11 @@ impl Game<'_> {
                     .models
                     .swap_animation_scale(&horizon_client::item_render::stack_view(stack))
             });
-            let attack = attacks[i];
+            let attack = if hand == Hand::Main {
+                self.stopped_swing(attacks[i])
+            } else {
+                attacks[i]
+            };
             let inverse_height =
                 horizon_client::first_person::equip_displacement(heights[i], scale);
             let mut canceled = false;
@@ -13730,7 +13740,7 @@ impl Game<'_> {
                 });
             let pose = match &*stack.item {
                 _ if let Some(pose) = spear => pose,
-                "minecraft:bow" if using => ItemPose::Bow { ticks_used },
+                "minecraft:bow" | "mutant:ribcage_bow" if using => ItemPose::Bow { ticks_used },
                 "minecraft:crossbow" => {
                     let charged = stack.data().is_some_and(|d| !d.charged.is_empty());
                     ItemPose::Crossbow {
@@ -13777,6 +13787,7 @@ impl Game<'_> {
                 _ => ItemPose::Swing,
             };
             let m = to_world
+                * self.hand_motion(&stack.item, attack, using)
                 * horizon_client::first_person::item_pose(left, inverse_height, attack, pose);
             // Seeded by the player id plus the context ordinal.
             let (context, seed) = if left {
@@ -19214,6 +19225,7 @@ impl<'a> Game<'a> {
             spawn_scratch: Default::default(),
             mutant_progress: Default::default(),
             juice: Default::default(),
+            genes: Default::default(),
             endgame: Default::default(),
             void_pulls: Vec::new(),
             horror: 0.0,

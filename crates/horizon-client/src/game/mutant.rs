@@ -608,6 +608,14 @@ impl Game<'_> {
             let rods = 3 + self.world.random.next_int_bound(4).unwrap_or(0) as u32;
             drops.push(("minecraft:blaze_rod", rods));
         }
+        let dna = match kind {
+            Kind::Warden => Some("mutant:dna_warden"),
+            Kind::Wither => Some("mutant:dna_wither"),
+            Kind::Enderman => Some("mutant:dna_enderman"),
+            Kind::Creeper => Some("mutant:dna_creeper"),
+            _ => None,
+        };
+        drops.extend(dna.map(|item| (item, 1)));
         for (item, count) in drops {
             if self.items().get(item).is_some() {
                 let stack = ItemStack::new(item, count as _);

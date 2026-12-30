@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mutant:block/wall_sconce"
+    },
+    "facing=east": {
+      "model": "mutant:block/wall_sconce",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mutant:block/wall_sconce",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mutant:block/wall_sconce",
+      "y": 270
+    }
+  }
+}

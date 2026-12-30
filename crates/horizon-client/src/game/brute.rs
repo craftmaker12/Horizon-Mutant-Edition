@@ -106,7 +106,7 @@ impl Game<'_> {
         }
         self.apply_use_cooldown(stack);
         self.swing_arm();
-        self.jolt(2.0, 0.35);
+        self.impact(2.0);
         self.stats.add("used", &stack.item, 1);
         let at = [from.x, from.y, from.z];
         // A client only predicts the swing and cooldown.
@@ -153,6 +153,9 @@ impl Game<'_> {
         }
         if self.items().get("mutant:hulk_hammer").is_some() {
             stacks.push(ItemStack::new("mutant:hulk_hammer", 1));
+        }
+        if self.items().get("mutant:dna_brute").is_some() {
+            stacks.push(ItemStack::new("mutant:dna_brute", 1));
         }
         for stack in stacks {
             self.spawn_item(stack, pos, super::dispenser::new_item_motion(), 10);

@@ -1,6 +1,6 @@
 //! The jointed bodies of the mutants other than the brute.
 
-use super::{Bone, Mat, Pose};
+use super::{Bone, Mat, Pose, spring};
 use crate::mobs::mutant::State;
 
 /// Armoured bones, a horned skull and a great bow.
@@ -280,7 +280,9 @@ pub(super) fn warden(p: &Pose) -> Bone {
     const HIDE: u32 = 0x12_404C;
     const PLATE: u32 = 0x1C_5C68;
     const BONE: u32 = 0xC9_D4C0;
-    let beat = (p.t * 0.15).sin() > 0.3;
+    // The core flickers faster and burns bright while it charges.
+    let charging = p.state == State::Screaming && !p.dead;
+    let beat = (p.age * if charging { 0.9 } else { 0.15 }).sin() > 0.3 || charging && p.t > 10.0;
     let core = if beat && !p.dead { SOUL } else { SOUL_DIM };
     let mut arms = [p.stride(0.7), p.stride(-0.7)];
     let mut elbows = [-0.2; 2];
@@ -292,8 +294,9 @@ pub(super) fn warden(p: &Pose) -> Bone {
             elbows = [if up { -0.7 } else { 0.0 }; 2];
         }
         State::Screaming => {
-            open = (p.t / 30.0).min(1.0) * 4.0;
-            arms = [0.5, 0.5];
+            // Half a second of wind-up, ribs spreading over the core.
+            open = spring(p.t / 10.0) * 4.0;
+            arms = [0.5 * spring(p.t / 10.0); 2];
             elbows = [-1.0; 2];
         }
         _ => {}
@@ -375,12 +378,17 @@ pub(super) fn wither(p: &Pose, shielded: bool) -> Bone {
     let bob = if p.dead {
         0.0
     } else {
-        (p.t * 0.12).sin() * 2.0
+        (p.age * 0.12).sin() * 2.0
     };
-    let sway = (p.t * 0.08).sin() * 0.2;
+    let sway = (p.age * 0.08).sin() * 0.2;
     let (mut arms, mut lean) = ([sway, -sway], 0.0);
     match p.state {
-        State::Volley => arms = [-1.3, -1.3],
+        State::Volley => {
+            // Rears back for half a second, then throws itself into the skulls.
+            let raise = spring(p.t / 10.0);
+            arms = [-1.3 * raise; 2];
+            lean = if p.t < 16.0 { -0.45 * raise } else { 0.2 };
+        }
         State::Pounce => {
             arms = [1.2, 1.2];
             lean = 0.5;

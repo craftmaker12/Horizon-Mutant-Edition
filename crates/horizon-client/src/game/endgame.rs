@@ -657,6 +657,12 @@ impl Game<'_> {
         blood
     }
 
+    /// Where this world's labs were built.
+    pub(super) fn discovered_labs(&mut self) -> Vec<[i32; 3]> {
+        self.load_endgame();
+        self.endgame.labs.clone()
+    }
+
     pub(super) fn record_lab(&mut self, at: [i32; 3]) {
         self.load_endgame();
         self.endgame.labs.push(at);

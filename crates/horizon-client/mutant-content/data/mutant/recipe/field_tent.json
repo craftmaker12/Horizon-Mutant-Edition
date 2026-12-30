@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "WWW",
+    "W W",
+    "S S"
+  ],
+  "key": {
+    "W": "minecraft:brown_wool",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "mutant:field_tent",
+    "count": 1
+  }
+}

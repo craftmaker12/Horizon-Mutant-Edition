@@ -300,7 +300,7 @@ impl Game<'_> {
             .collect()
     }
 
-    fn void_particles(&mut self, at: [f64; 3], radius: f64, kind: &'static str) {
+    pub(super) fn void_particles(&mut self, at: [f64; 3], radius: f64, kind: &'static str) {
         let Some(ty) = horizon_client::particles::ParticleType::from_name(kind) else {
             return;
         };

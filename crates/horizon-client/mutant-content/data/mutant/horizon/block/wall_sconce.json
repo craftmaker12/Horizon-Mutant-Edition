@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:ladder",
+  "properties": {
+    "light": 14
+  }
+}

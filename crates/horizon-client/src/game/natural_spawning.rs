@@ -410,6 +410,9 @@ impl<'a> Game<'a> {
     /// caller adds it with [`Game::add_spawned`].
     fn finalize_spawned(&self, r: &SpawnRequest, pending: &mut Vec<Mob>) -> Option<Spawned> {
         let kind = self.res.mob_types().get(r.entity)?.clone();
+        if kind.category == "monster" && self.warded(r.position) {
+            return None;
+        }
         let [x, y, z] = r.position;
         let mut mob = Mob::new(0, kind, Vec3::new(x, y, z), r.yaw);
         let facts = self.biome_facts(x.floor() as i32, y.floor() as i32, z.floor() as i32);

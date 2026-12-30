@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "T",
+    "I",
+    "I"
+  ],
+  "key": {
+    "T": "minecraft:torch",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "mutant:wall_sconce",
+    "count": 1
+  }
+}

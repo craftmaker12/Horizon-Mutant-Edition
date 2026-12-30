@@ -199,7 +199,21 @@ fn part(cube: &Cube) -> Part {
     }
 }
 
+const WING_FLAP: u32 = 1;
+const FLOAT: u32 = 2;
+const ORBIT: u32 = 3;
+const GLOW_PULSE: u32 = 4;
+
+/// Marks vertices for `entity.wgsl`'s secondary motion (`strength` 0..=15).
+fn move_on_gpu(vertices: &mut [Vertex], kind: u32, strength: u32) {
+    for v in vertices {
+        v.layer |= kind << 25 | strength.min(15) << 28;
+    }
+}
+
 struct Painter<'a> {
+    /// Cubes of this material move on the GPU: material, kind, strength.
+    motion: Option<(Mat, u32, u32)>,
     sprites: [[f32; 4]; 7],
     poses: Poses,
     light: u32,
@@ -224,6 +238,7 @@ impl Painter<'_> {
             } else {
                 self.light
             };
+            let start = self.out.len();
             super::render::draw(
                 &part(cube),
                 m,
@@ -234,6 +249,14 @@ impl Painter<'_> {
                 self.overlay,
                 self.out,
             );
+            let motion = if cube.mat == Mat::Glow {
+                Some((GLOW_PULSE, 15))
+            } else {
+                self.motion.filter(|m| m.0 == cube.mat).map(|m| (m.1, m.2))
+            };
+            if let Some((kind, strength)) = motion {
+                move_on_gpu(&mut self.out[start..], kind, strength);
+            }
         }
         for child in &bone.children {
             self.bone(child, m);
@@ -253,18 +276,21 @@ pub fn sovereign_wings(
     light: u32,
     out: &mut Vec<Vertex>,
 ) {
-    let beat = ((m.age as f32 + alpha) * 0.15).sin() * 0.25;
+    // The beat itself is the shader's.
+    let _ = (m, alpha);
     let mut root = Bone::at([0.0, 0.0, 0.0]);
     for side in [-1.0_f32, 1.0] {
         let x = |from: f32, width: f32| if side < 0.0 { -from - width } else { from };
-        let mut wing = Bone::new([side * 2.0, 3.0, 3.0], [0.0, -side * (0.45 + beat), 0.0]);
+        let mut wing = Bone::new([side * 2.0, 3.0, 3.0], [0.0, -side * 0.45, 0.0]);
         wing.cube([x(0.0, 18.0), -3.0, 0.0], [18.0, 2.0, 2.0], Mat::Scale, 0x1a1024);
         wing.cube([x(1.0, 15.0), -1.0, 0.5], [15.0, 9.0, 1.0], Mat::Void, 0x3b1459);
         wing.cube([x(1.0, 9.0), 8.0, 0.5], [9.0, 6.0, 1.0], Mat::Void, 0x2a0f40);
         wing.cube([x(16.0, 2.0), -5.0, 0.0], [2.0, 4.0, 2.0], Mat::Bone, 0x8a3ad0);
         root.children.push(wing);
     }
+    let start = out.len();
     Painter {
+        motion: None,
         sprites: Mat::ALL.map(|k| atlas(k.sprite()).unwrap_or(plain)),
         poses: Poses::default(),
         light,
@@ -272,6 +298,13 @@ pub fn sovereign_wings(
         out,
     }
     .bone(&root, base);
+    // The further from the shoulders, the wider the beat.
+    let shoulders = base.transform_point3(glam::Vec3::new(0.0, 3.0 / 16.0, 3.0 / 16.0));
+    for v in &mut out[start..] {
+        let away = glam::Vec3::from(v.pos).distance(shoulders);
+        v.layer &= 0x01FF_FFFF;
+        move_on_gpu(std::slice::from_mut(v), WING_FLAP, (away * 12.0) as u32);
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -303,7 +336,7 @@ pub fn draw(
             brute_body::brute(m, alpha)
         }
         Some(kind) => {
-            let timed = matches!(kind, Kind::Boulder | Kind::Wither | Kind::Warden)
+            let timed = matches!(kind, Kind::Boulder)
                 || (kind == Kind::Creeper && m.extra.mutant.state == State::Hunting);
             let t = if timed { m.age } else { pose_time(m) } as f32 + alpha;
             let pose = Pose::of(m, m.extra.mutant.state, t, alpha);
@@ -332,7 +365,13 @@ pub fn draw(
     };
     let start = out.len();
     let feet = base.transform_point3(glam::Vec3::new(0.0, 1.5, 0.0)).y;
+    let motion = match kind.filter(|_| m.alive()) {
+        Some(Kind::Wildfire) => Some((Mat::Plate, ORBIT, 15)),
+        Some(Kind::VoidOrb) => Some((Mat::Void, FLOAT, 15)),
+        _ => None,
+    };
     Painter {
+        motion,
         sprites: Mat::ALL.map(|k| atlas(k.sprite()).unwrap_or(plain)),
         poses: Poses::default(),
         light,

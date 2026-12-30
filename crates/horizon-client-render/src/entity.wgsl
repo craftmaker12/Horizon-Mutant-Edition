@@ -143,10 +143,31 @@ fn entity_vertex(position: vec3<f32>, uv: vec2<f32>,
     if overlay == 4u { out.spherical = length(position); }
     return out;
 }
+// Mutant secondary motion, packed in the overlay's top bits: 25..28 the kind
+// (1 wing flap, 2 float, 3 orbit, 4 glow pulse), 28..32 its strength. All of it
+// is a function of the game clock, so the CPU sends nothing per frame.
+fn motion_offset(packed: u32) -> vec3<f32> {
+    let kind = (packed >> 25u) & 7u;
+    let amp = f32(packed >> 28u) / 15.0;
+    let ticks = globals.time.x * 24000.0;
+    if kind == 1u { return vec3(0.0, sin(ticks * 0.30) * amp * 0.45, 0.0); }
+    if kind == 2u { return vec3(0.0, sin(ticks * 0.12) * amp * 0.20, 0.0); }
+    if kind == 3u {
+        let a = ticks * 0.20;
+        return vec3(cos(a), sin(a * 2.0) * 0.4, sin(a)) * amp * 0.22;
+    }
+    return vec3(0.0);
+}
+fn motion_glow(packed: u32, color: vec4<f32>) -> vec4<f32> {
+    if ((packed >> 25u) & 7u) != 4u { return color; }
+    let pulse = 0.85 + 0.15 * sin(globals.time.x * 24000.0 * 0.25);
+    return vec4(color.rgb * pulse, color.a);
+}
 @vertex fn vs_entity(@location(0) position: vec3<f32>, @location(1) uv: vec2<f32>,
     @location(2) overlay: u32, @location(3) color: vec4<f32>, @location(4) light: vec4<u32>,
     @location(5) normal: vec4<f32>, @location(6) glint_uv: vec2<f32>) -> Out {
-    var out = entity_vertex(position, uv, overlay & 0xffffu, color, light, normal);
+    var out = entity_vertex(position + motion_offset(overlay), uv, overlay & 0xffffu,
+        motion_glow(overlay, color), light, normal);
     out.glint_uv = glint_uv;
     out.tier = (overlay >> 16u) & 0xffu;
     return out;

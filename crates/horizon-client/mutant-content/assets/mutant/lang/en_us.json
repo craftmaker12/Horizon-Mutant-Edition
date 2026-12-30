@@ -59,5 +59,12 @@
   "block.mutant.camp_bench": "Camp Rest Bench",
   "block.mutant.specimen_jar": "Specimen Jar",
   "block.mutant.alchemy_table": "Alchemy Lab Table",
-  "block.mutant.reinforced_cage": "Reinforced Cage"
+  "block.mutant.reinforced_cage": "Reinforced Cage",
+  "block.mutant.field_tent": "Field Tent",
+  "block.mutant.wall_sconce": "Wall Sconce",
+  "item.mutant.dna_warden": "Warden DNA Sample",
+  "item.mutant.dna_brute": "Brute DNA Sample",
+  "item.mutant.dna_enderman": "Enderman DNA Sample",
+  "item.mutant.dna_creeper": "Creeper DNA Sample",
+  "item.mutant.dna_wither": "Wither DNA Sample"
 }

@@ -8172,6 +8172,7 @@ impl Game<'_> {
                 id: self.mobs[i].id as i32,
             }));
             self.remote_player_attack(i);
+            self.weapon_impact();
             self.reset_attack_strength();
         } else if !self.entity_targeted()
             && let Some(hit) = self.pick()

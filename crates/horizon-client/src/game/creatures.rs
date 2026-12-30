@@ -3196,6 +3196,12 @@ impl Game<'_> {
                 .damage_tags
                 .get("minecraft:is_projectile")
                 .is_some_and(|t| t.contains(damage_type));
+        // Creeper Volatile Heart: blasts do nothing.
+        if damage_type.contains("explosion") && self.carrier().mutations & super::genes::CREEPER != 0
+        {
+            self.combat.forget_noted(false);
+            return false;
+        }
         // Sculk Titan armor muffles the boom: a fifth for each piece.
         let amount = if damage_type == "minecraft:sonic_boom" {
             amount * (1.0 - 0.2 * self.worn_pieces("mutant:sculk_titan_") as f32)
@@ -3344,11 +3350,12 @@ impl Game<'_> {
     /// direction (`xd`, `zd`), less its knockback resistance, and up only from
     /// the ground.
     pub(super) fn knock_back_player(&mut self, power: f64, mut xd: f64, mut zd: f64) {
+        let tendons = self.carrier().mutations & super::genes::BRUTE != 0;
         let Some(p) = self.player.as_mut() else {
             return;
         };
         let resistance = p.attribute("minecraft:knockback_resistance").unwrap_or(0.0);
-        let power = power * (1.0 - resistance);
+        let power = power * (1.0 - resistance) * if tendons { 0.4 } else { 1.0 };
         if power <= 0.0 {
             return;
         }

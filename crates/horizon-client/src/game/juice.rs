@@ -3,11 +3,23 @@
 use super::{Dim, Game, respawn_anchor::RespawnConfig};
 use horizon_client::mobs::brute::{self, BossState, SMASH_WINDUP};
 use horizon_client::text::Text;
+use std::cell::RefCell;
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::time::Instant;
 
 /// Jolts are felt within this many blocks.
 const FEEL_RANGE: f64 = 24.0;
+/// No monster spawns this close to a ward light.
+const WARD_RANGE: f64 = 24.0;
+/// Ticks a cube's ward lights are remembered.
+const WARD_MEMORY: u64 = 200;
+const WARDS: [&str; 4] = [
+    "mutant:gothic_candelabra",
+    "mutant:wall_sconce",
+    "mutant:soul_brazier",
+    "mutant:crimson_brazier",
+];
 /// Ticks between two rests on a bench.
 const REST_TICKS: u64 = 100;
 
@@ -18,9 +30,130 @@ pub(super) struct Juice {
     /// Brutes whose current blow has already been felt.
     felt: HashMap<u32, BossState>,
     rested: Option<u64>,
+    /// Frames the hand still holds its impact pose.
+    stop: u8,
+    clock: Option<Instant>,
+    drawing: bool,
+    released: Option<Instant>,
+    /// Ward lights in each 16 block cube looked at, and when.
+    wards: RefCell<HashMap<(u64, [i32; 3]), (u64, Vec<[i32; 3]>)>>,
 }
 
 impl Game<'_> {
+    /// Whether a candelabra, sconce or brazier keeps monsters from `at`.
+    pub(super) fn warded(&self, at: [f64; 3]) -> bool {
+        let mut hasher = DefaultHasher::new();
+        self.dim.id().hash(&mut hasher);
+        let dim = hasher.finish();
+        let now = self.world.game_time as u64;
+        let low = at.map(|v| ((v - WARD_RANGE).floor() as i32) >> 4);
+        let high = at.map(|v| ((v + WARD_RANGE).floor() as i32) >> 4);
+        let facts = self.res.facts();
+        let mut wards = self.juice.wards.borrow_mut();
+        for cx in low[0]..=high[0] {
+            for cy in low[1]..=high[1] {
+                for cz in low[2]..=high[2] {
+                    let key = (dim, [cx, cy, cz]);
+                    let stale = wards
+                        .get(&key)
+                        .is_none_or(|w| now.saturating_sub(w.0) > WARD_MEMORY);
+                    if stale {
+                        let mut found = Vec::new();
+                        for i in 0..4096 {
+                            let p = [
+                                (cx << 4) + (i & 15),
+                                (cy << 4) + (i >> 8),
+                                (cz << 4) + ((i >> 4) & 15),
+                            ];
+                            let state = self.world.block(p[0], p[1], p[2]);
+                            if !facts.is_air(state) && WARDS.contains(&&*facts.get(state).name) {
+                                found.push(p);
+                            }
+                        }
+                        wards.insert(key, (now, found));
+                    }
+                    let near = wards[&key].1.iter().any(|p| {
+                        (0..3)
+                            .map(|i| (f64::from(p[i]) + 0.5 - at[i]).powi(2))
+                            .sum::<f64>()
+                            <= WARD_RANGE * WARD_RANGE
+                    });
+                    if near {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    /// A heavy blow lands: the view jolts and the hand stops for two frames.
+    pub(super) fn impact(&mut self, degrees: f32) {
+        self.juice.stop = 2;
+        self.jolt(degrees, 0.45);
+    }
+
+    /// The acting window's blow with a heavy weapon connected.
+    pub(super) fn weapon_impact(&mut self) {
+        if self
+            .held()
+            .is_some_and(|s| matches!(&*s.item, "mutant:hulk_hammer" | "mutant:ancient_scepter"))
+        {
+            self.impact(2.0);
+        }
+    }
+
+    /// The swing a frame draws, held at its impact point during a hit-stop.
+    pub(super) fn stopped_swing(&mut self, attack: f32) -> f32 {
+        if self.juice.stop == 0 {
+            return attack;
+        }
+        self.juice.stop -= 1;
+        0.35
+    }
+
+    /// Extra first-person motion of `item` over its vanilla pose.
+    pub(super) fn hand_motion(&mut self, item: &str, attack: f32, using: bool) -> glam::Mat4 {
+        use glam::{Mat4, Vec3};
+        if !item.starts_with("mutant:") {
+            return Mat4::IDENTITY;
+        }
+        let now = Instant::now();
+        let t = now
+            .duration_since(*self.juice.clock.get_or_insert(now))
+            .as_secs_f32();
+        let sway = Vec3::new((t * 0.9).cos() * 0.006, (t * 1.8).sin() * 0.008, 0.0);
+        let mut m = Mat4::from_translation(sway);
+        match item {
+            "mutant:hulk_hammer" => {
+                // A wider, heavier arc.
+                let arc = (attack * std::f32::consts::PI).sin();
+                m *= Mat4::from_translation(Vec3::new(0.0, arc * 0.12, -arc * 0.1))
+                    * Mat4::from_rotation_x(-arc * 0.45);
+            }
+            "mutant:ribcage_bow" => {
+                if self.juice.drawing && !using {
+                    self.juice.released = Some(now);
+                }
+                self.juice.drawing = using;
+                let kick = self.juice.released.map_or(0.0, |at| {
+                    (1.0 - now.duration_since(at).as_secs_f32() / 0.2).max(0.0)
+                });
+                m *= Mat4::from_translation(Vec3::new(0.0, 0.0, kick * 0.18))
+                    * Mat4::from_rotation_x(kick * 0.2);
+            }
+            "mutant:ancient_scepter" | "mutant:void_core_relic" => {
+                // Charge pulses, faster and higher while in use.
+                let (rate, size) = if using { (14.0, 0.025) } else { (3.0, 0.01) };
+                let pulse = (t * rate).sin();
+                m *= Mat4::from_translation(Vec3::new(0.0, pulse * size, 0.0))
+                    * Mat4::from_rotation_z(pulse * size);
+            }
+            _ => {}
+        }
+        m
+    }
+
     pub(super) fn jolt(&mut self, degrees: f32, seconds: f32) {
         self.juice.jolts.push((Instant::now(), degrees, seconds));
     }
@@ -50,7 +183,7 @@ impl Game<'_> {
             }
         }
         if hit {
-            self.jolt(2.5, 0.45);
+            self.impact(2.5);
         }
     }
 
@@ -82,7 +215,7 @@ impl Game<'_> {
     pub(super) fn use_furniture(&mut self, pos: [i32; 3]) -> bool {
         let state = self.world.block(pos[0], pos[1], pos[2]);
         let bench = match &*self.res.facts().get(state).name {
-            "mutant:camp_bench" => true,
+            "mutant:camp_bench" | "mutant:field_tent" => true,
             "mutant:war_map_table" => false,
             _ => return false,
         };
@@ -91,17 +224,7 @@ impl Game<'_> {
             return true;
         }
         if !bench {
-            let line = if self.dim == Dim::Overworld {
-                let site = super::labs::nearest_site(self.level.seed, pos);
-                let far = f64::from(site[0] - pos[0]).hypot(f64::from(site[2] - pos[2]));
-                format!(
-                    "War map: possible Mutant Lab site at x {} z {} ({far:.0} blocks).",
-                    site[0], site[2]
-                )
-            } else {
-                "The war map only charts the Overworld.".into()
-            };
-            self.system_message(Text::literal(line));
+            self.read_war_map(pos);
             return true;
         }
         let now = self.world.game_time as u64;
@@ -113,17 +236,55 @@ impl Game<'_> {
             return true;
         }
         self.juice.rested = Some(now);
-        if let Some(p) = self.player.as_mut() {
-            let health = p.health.health();
-            if health > 0.0
-                && let Err(error) = p.set_health(health + 2.0, false)
-            {
-                log::warn!("Resting did not heal: {error}");
-            }
-        }
+        self.give_player_effect("minecraft:regeneration", 200, 0);
         let above = [pos[0], pos[1] + 1, pos[2]];
         self.respawn_config = Some(RespawnConfig::wrapped(self.dim, above, self.yaw, true));
         self.system_message(Text::literal("You rest. Forward camp set."));
         true
+    }
+
+    /// Discovered labs and the nearest village, as a chart around the table.
+    fn read_war_map(&mut self, pos: [i32; 3]) {
+        if self.dim != Dim::Overworld {
+            self.system_message(Text::literal("The war map only charts the Overworld."));
+            return;
+        }
+        let labs = self.discovered_labs();
+        let villages = self.structure_tag("minecraft:village");
+        let village = self
+            .end
+            .locator()
+            .and_then(|t| t.locate(&villages, pos, 100))
+            .map(|(_, p)| [p[0], p[2]]);
+        let mut marks: Vec<(char, [i32; 2])> = labs.iter().map(|p| ('L', [p[0], p[2]])).collect();
+        marks.extend(village.map(|v| ('V', v)));
+        // North is up; one cell is 128 blocks, the table is +.
+        const HALF: i32 = 4;
+        let mut lines = vec!["War map (L lab, V village, + you; 1 cell = 128 blocks)".to_owned()];
+        for row in -HALF..=HALF {
+            let line: String = (-HALF..=HALF)
+                .map(|col| {
+                    if (row, col) == (0, 0) {
+                        return '+';
+                    }
+                    marks
+                        .iter()
+                        .find(|(_, m)| {
+                            ((m[0] - pos[0]) as f32 / 128.0).round() as i32 == col
+                                && ((m[1] - pos[2]) as f32 / 128.0).round() as i32 == row
+                        })
+                        .map_or('.', |m| m.0)
+                })
+                .flat_map(|c| [c, ' '])
+                .collect();
+            lines.push(line);
+        }
+        for (kind, at) in marks {
+            let name = if kind == 'L' { "Lab" } else { "Village" };
+            lines.push(format!("{name}: x {} z {}", at[0], at[1]));
+        }
+        for line in lines {
+            self.system_message(Text::literal(line));
+        }
     }
 }
