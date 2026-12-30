@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "hanging=false": {
+      "model": "mutant:block/soul_brazier"
+    },
+    "hanging=true": {
+      "model": "mutant:block/soul_brazier"
+    }
+  }
+}

@@ -153,6 +153,7 @@ mod item_particles;
 mod item_use;
 mod jigsaw_blocks;
 mod jigsaw_edit;
+mod juice;
 mod jukebox;
 mod key_focus;
 mod labs;
@@ -2656,6 +2657,7 @@ struct Game<'a> {
     spawn_scratch: natural_spawning::SpawnScratch,
     /// The mutants' night milestones in this world.
     mutant_progress: progression::Progress,
+    juice: juice::Juice,
     endgame: endgame::State,
     /// Void Pulls still dragging: where, and until which game time.
     void_pulls: Vec<([f64; 3], i64)>,
@@ -5843,6 +5845,10 @@ impl Game<'_> {
                 self.swing_arm();
                 return Ok(true);
             }
+            if self.use_furniture(hit.pos) {
+                self.swing_arm();
+                return Ok(true);
+            }
             if self.use_lectern(hit.pos, held.as_ref()) {
                 self.swing_arm();
                 return Ok(true);
@@ -6995,6 +7001,7 @@ impl Game<'_> {
         self.tick_mods();
         self.native_tick();
         self.tick_server_mods();
+        self.tick_juice();
         let camera_eye = self.camera_eye_height();
         let stick = self.pad_move();
         if self.riding.is_some() && self.player.is_some() {
@@ -15185,6 +15192,7 @@ impl Game<'_> {
             ),
         };
         let (view_yaw, view_pitch) = self.shaken_view(view_yaw, view_pitch);
+        let (view_yaw, view_pitch) = self.juiced_view(view_yaw, view_pitch);
         self.audio
             .set_listener([camera.x, camera.y, camera.z], view_yaw, view_pitch);
         let block = [
@@ -19205,6 +19213,7 @@ impl<'a> Game<'a> {
             spawners: Default::default(),
             spawn_scratch: Default::default(),
             mutant_progress: Default::default(),
+            juice: Default::default(),
             endgame: Default::default(),
             void_pulls: Vec::new(),
             horror: 0.0,

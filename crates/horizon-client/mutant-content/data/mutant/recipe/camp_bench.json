@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "PPP",
+    "L L"
+  ],
+  "key": {
+    "P": "minecraft:spruce_planks",
+    "L": "minecraft:spruce_log"
+  },
+  "result": {
+    "id": "mutant:camp_bench",
+    "count": 1
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "GGG",
+    "GSG",
+    "III"
+  ],
+  "key": {
+    "G": "minecraft:glass",
+    "S": "minecraft:slime_ball",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "mutant:specimen_jar",
+    "count": 1
+  }
+}

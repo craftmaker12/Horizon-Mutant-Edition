@@ -83,4 +83,5 @@ fn the_built_in_mod_loads_with_its_items() {
     let content = horizon_mods::Content::read(&root, &package.manifest).unwrap();
     assert_eq!(content.items.len(), 50);
     assert_eq!(content.creative_tabs.len(), 1);
+    assert_eq!(content.blocks.len(), 10);
 }

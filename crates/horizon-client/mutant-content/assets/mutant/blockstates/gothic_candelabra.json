@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "hanging=false": {
+      "model": "mutant:block/gothic_candelabra"
+    },
+    "hanging=true": {
+      "model": "mutant:block/gothic_candelabra"
+    }
+  }
+}

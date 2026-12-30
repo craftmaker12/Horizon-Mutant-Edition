@@ -1,6 +1,6 @@
 //! The Mutant Brute: a hunched giant with knees, elbows and fists.
 
-use super::{Bone, Mat, Pose};
+use super::{Bone, Mat, Pose, spring};
 use crate::mobs::Mob;
 use crate::mobs::brute::{BossState, SMASH_WINDUP};
 
@@ -24,12 +24,19 @@ pub(super) fn brute(m: &Mob, alpha: f32) -> Bone {
             BossState::MeleeSmash => {
                 let arm = usize::from(b.swings & 1);
                 let winding = t < SMASH_WINDUP as f32;
+                // Both arms rise on a spring, strike, then ease back.
+                let raise = spring(t / SMASH_WINDUP as f32);
+                let recover = spring((t - SMASH_WINDUP as f32) / 12.0);
                 arms[arm] = if winding {
-                    -2.6 * t / SMASH_WINDUP as f32
+                    -2.6 * raise
                 } else {
-                    -0.4
+                    -2.6 + 2.2 * spring((t - SMASH_WINDUP as f32) / 3.0)
                 };
-                elbows[arm] = if winding { -1.2 } else { -0.1 };
+                elbows[arm] = if winding {
+                    -1.2 * raise
+                } else {
+                    -0.1 - 0.15 * recover
+                };
             }
             BossState::GroundSlam => {
                 // Overhead in the air, down once it lands.

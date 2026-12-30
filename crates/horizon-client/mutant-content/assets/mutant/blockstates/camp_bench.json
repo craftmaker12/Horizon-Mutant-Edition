@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "mutant:block/camp_bench"
+    },
+    "type=top": {
+      "model": "mutant:block/camp_bench"
+    },
+    "type=double": {
+      "model": "mutant:block/camp_bench"
+    }
+  }
+}

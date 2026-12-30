@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "PPP",
+    "I I",
+    "PPP"
+  ],
+  "key": {
+    "P": "minecraft:dark_oak_planks",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "mutant:weapon_shelf",
+    "count": 1
+  }
+}

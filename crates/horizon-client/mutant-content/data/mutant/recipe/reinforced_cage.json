@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "III",
+    "I I",
+    "III"
+  ],
+  "key": {
+    "I": "minecraft:iron_bars"
+  },
+  "result": {
+    "id": "mutant:reinforced_cage",
+    "count": 4
+  }
+}

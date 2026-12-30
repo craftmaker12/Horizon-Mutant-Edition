@@ -106,6 +106,7 @@ impl Game<'_> {
         }
         self.apply_use_cooldown(stack);
         self.swing_arm();
+        self.jolt(2.0, 0.35);
         self.stats.add("used", &stack.item, 1);
         let at = [from.x, from.y, from.z];
         // A client only predicts the swing and cooldown.

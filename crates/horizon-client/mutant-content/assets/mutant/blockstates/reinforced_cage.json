@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "mutant:block/reinforced_cage"
+    }
+  }
+}

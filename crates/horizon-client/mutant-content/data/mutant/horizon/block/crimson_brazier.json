@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:lantern",
+  "properties": {
+    "light": 15
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "hanging=false": {
+      "model": "mutant:block/crimson_brazier"
+    },
+    "hanging=true": {
+      "model": "mutant:block/crimson_brazier"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:oak_shelf",
+  "properties": {
+    "light": 7
+  }
+}

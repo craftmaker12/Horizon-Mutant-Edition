@@ -23,7 +23,7 @@ const DETECTION: f64 = 32.0;
 /// Two blocks a second while nothing is in sight.
 const WANDER_SPEED: f64 = 0.1;
 
-pub(super) const SMASH_WINDUP: u32 = 8;
+pub const SMASH_WINDUP: u32 = 8;
 const SMASH_END: u32 = 12;
 const SMASH_COOLDOWN: u32 = 36;
 const SLAM_COOLDOWN: u32 = 140;
@@ -47,6 +47,13 @@ pub enum BossState {
     GroundSlam,
     RoarSummon,
     DownedReviving,
+}
+
+impl Brute {
+    /// Ticks since the current state began, for a mob `age` ticks old.
+    pub fn ticks_in_state(&self, age: u32) -> u32 {
+        age.saturating_sub(self.since)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]

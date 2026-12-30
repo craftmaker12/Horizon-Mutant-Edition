@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "G G",
+    "OOO",
+    "O O"
+  ],
+  "key": {
+    "G": "minecraft:glass_bottle",
+    "O": "minecraft:obsidian"
+  },
+  "result": {
+    "id": "mutant:alchemy_table",
+    "count": 1
+  }
+}

@@ -49,5 +49,15 @@
   "item.mutant.brute_serum": "Brute Mutagen Serum",
   "item.mutant.wither_serum": "Wither Mutagen Serum",
   "item.mutant.dragon_sovereign_wings": "Dragon Sovereign Wings",
-  "item.mutant.cursed_totem": "Cursed Totem"
+  "item.mutant.cursed_totem": "Cursed Totem",
+  "block.mutant.weapon_shelf": "Weapon Rack",
+  "block.mutant.obsidian_shelf": "Obsidian Armor Rack",
+  "block.mutant.gothic_candelabra": "Gothic Candelabra",
+  "block.mutant.soul_brazier": "Soul Brazier",
+  "block.mutant.crimson_brazier": "Crimson Brazier",
+  "block.mutant.war_map_table": "War Map Table",
+  "block.mutant.camp_bench": "Camp Rest Bench",
+  "block.mutant.specimen_jar": "Specimen Jar",
+  "block.mutant.alchemy_table": "Alchemy Lab Table",
+  "block.mutant.reinforced_cage": "Reinforced Cage"
 }

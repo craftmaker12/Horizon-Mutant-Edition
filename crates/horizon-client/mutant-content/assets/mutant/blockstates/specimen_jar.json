@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "mutant:block/specimen_jar"
+    }
+  }
+}

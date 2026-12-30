@@ -144,6 +144,12 @@ impl Pose {
     }
 }
 
+/// A damped spring from 0 to 1 over `x` in 0..=1: it overshoots and settles.
+fn spring(x: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    1.0 - (-6.0 * x).exp() * (8.0 * x).cos() * (1.0 - x)
+}
+
 fn part(cube: &Cube) -> Part {
     let [x0, y0, z0] = cube.from;
     let [w, h, d] = cube.size;
@@ -280,6 +286,12 @@ pub fn draw(
     overlay: u32,
     out: &mut Vec<Vertex>,
 ) {
+    // Far away the pose advances once a tick instead of every frame.
+    let alpha = if base.w_axis.truncate().length_squared() > 32.0 * 32.0 {
+        0.0
+    } else {
+        alpha
+    };
     let root = match kind {
         None => {
             if m.alive() && m.extra.brute.state == brute::BossState::DownedReviving {

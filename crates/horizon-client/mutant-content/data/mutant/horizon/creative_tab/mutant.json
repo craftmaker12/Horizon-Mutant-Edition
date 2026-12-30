@@ -51,6 +51,16 @@
     "mutant:brute_serum",
     "mutant:wither_serum",
     "mutant:dragon_sovereign_wings",
-    "mutant:cursed_totem"
+    "mutant:cursed_totem",
+    "mutant:weapon_shelf",
+    "mutant:obsidian_shelf",
+    "mutant:gothic_candelabra",
+    "mutant:soul_brazier",
+    "mutant:crimson_brazier",
+    "mutant:war_map_table",
+    "mutant:camp_bench",
+    "mutant:specimen_jar",
+    "mutant:alchemy_table",
+    "mutant:reinforced_cage"
   ]
 }

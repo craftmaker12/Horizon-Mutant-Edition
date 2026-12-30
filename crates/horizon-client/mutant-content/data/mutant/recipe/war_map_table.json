@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "MM",
+    "PP",
+    "PP"
+  ],
+  "key": {
+    "M": "minecraft:paper",
+    "P": "minecraft:oak_planks"
+  },
+  "result": {
+    "id": "mutant:war_map_table",
+    "count": 1
+  }
+}

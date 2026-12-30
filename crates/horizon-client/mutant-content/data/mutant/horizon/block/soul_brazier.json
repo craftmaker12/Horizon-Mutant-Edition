@@ -1,0 +1,6 @@
+{
+  "template": "minecraft:soul_lantern",
+  "properties": {
+    "light": 15
+  }
+}

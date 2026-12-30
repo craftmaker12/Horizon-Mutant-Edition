@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "OIO",
+    "   ",
+    "OIO"
+  ],
+  "key": {
+    "O": "minecraft:obsidian",
+    "I": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "mutant:obsidian_shelf",
+    "count": 1
+  }
+}
