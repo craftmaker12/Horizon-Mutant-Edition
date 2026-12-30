@@ -95,7 +95,7 @@ const fn entry(
     }
 }
 
-const BOOK: [Entry; 7] = [
+const BOOK: [Entry; 8] = [
     entry(
         "Mutant Brute",
         150,
@@ -152,6 +152,14 @@ const BOOK: [Entry; 7] = [
         "Wildfire Crown, Blazing Core",
         "minecraft:player_head",
     ),
+    entry(
+        "ViraBot.exe",
+        12,
+        "A friendly virus spider from the ViraBand.",
+        "Expires after 25 seconds",
+        "Nothing",
+        "minecraft:creeper_head",
+    ),
 ];
 
 fn book_index(m: &Mob) -> Option<usize> {
@@ -175,7 +183,8 @@ macro_rules! recipes {
     };
 }
 
-const RECIPES: [(&str, &str, &str); 19] = recipes![
+const RECIPES: [(&str, &str, &str); 20] = recipes![
+    ("viraband", "ViraBand", "Vira-Blade, wave, dash, bots"),
     ("emerald_helmet", "Emerald Helmet", "Emerald armour"),
     ("emerald_chestplate", "Emerald Chestplate", "Emerald armour"),
     ("emerald_leggings", "Emerald Leggings", "Emerald armour"),
@@ -493,6 +502,7 @@ impl Game<'_> {
             return;
         }
         self.load_endgame();
+        self.tick_viraband();
         let now = self.world.game_time;
         if now % 10 == 0 {
             self.each_player(Self::tick_tracker);
@@ -655,6 +665,17 @@ impl Game<'_> {
         }
         self.save_endgame();
         blood
+    }
+
+    /// The first ViraBot swarm writes its Bestiary page.
+    pub(super) fn unlock_virabot(&mut self) {
+        self.load_endgame();
+        if self.endgame.bestiary & (1 << 7) == 0 {
+            self.endgame.bestiary |= 1 << 7;
+            BESTIARY.store(self.endgame.bestiary, Ordering::Relaxed);
+            self.save_endgame();
+            self.tell_all("Bestiary unlocked: ViraBot.exe");
+        }
     }
 
     /// Where this world's labs were built.

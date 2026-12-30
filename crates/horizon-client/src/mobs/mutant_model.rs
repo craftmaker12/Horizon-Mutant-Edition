@@ -144,6 +144,26 @@ impl Pose {
     }
 }
 
+/// The ViraBot spider: 30 triangles (a box, and one face for each leg,
+/// eye and mark).
+fn virabot(pose: &Pose) -> Bone {
+    let mut root = Bone::at([0.0; 3]);
+    root.cube([-3.0, 18.0, -3.0], [6.0, 3.0, 6.0], Mat::Plate, 0x17131a);
+    root.cube([-2.0, 19.0, -3.1], [1.0, 1.0, 0.0], Mat::Glow, 0xff1030);
+    root.cube([1.0, 19.0, -3.1], [1.0, 1.0, 0.0], Mat::Glow, 0xff1030);
+    root.cube([-1.0, 17.9, -1.0], [2.0, 0.0, 2.0], Mat::Glow, 0xff1030);
+    for side in [-1.0_f32, 1.0] {
+        for (i, z) in [-2.5_f32, 0.0, 2.5].into_iter().enumerate() {
+            let step = pose.stride(if i == 1 { -side } else { side }) * 0.4;
+            let mut leg = Bone::new([side * 3.0, 20.0, z], [0.0, step, side * 0.65]);
+            let from = if side < 0.0 { -6.0 } else { 0.0 };
+            leg.cube([from, 0.0, -0.5], [6.0, 0.0, 1.0], Mat::Plate, 0x201820);
+            root.children.push(leg);
+        }
+    }
+    root
+}
+
 /// A damped spring from 0 to 1 over `x` in 0..=1: it overshoots and settles.
 fn spring(x: f32) -> f32 {
     let x = x.clamp(0.0, 1.0);
@@ -179,6 +199,11 @@ fn part(cube: &Cube) -> Part {
         pose: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0],
         polygons: faces
             .iter()
+            // A flat box is one face, not six.
+            .filter(|(_, _, [fw, fh])| {
+                !cube.size.contains(&0.0) || (*fw > 0.0 && *fh > 0.0)
+            })
+            .take(if cube.size.contains(&0.0) { 1 } else { 6 })
             .map(|(corners, normal, [fw, fh])| {
                 // One texel to a model pixel, up to the whole sprite.
                 let su = (fw / 16.0).clamp(1.0 / 16.0, 1.0);
@@ -360,6 +385,7 @@ pub fn draw(
                 Kind::Dog => beast_body::hound(&pose, false),
                 Kind::TamedDog => beast_body::hound(&pose, true),
                 Kind::VoidOrb => beast_body::orb(m.age as f32 + alpha),
+                Kind::ViraBot => virabot(&pose),
             }
         }
     };

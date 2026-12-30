@@ -629,6 +629,13 @@ impl Game<'_> {
             let stack = ItemStack::new(super::scepter::ITEM, 1);
             self.spawn_item(stack, pos, dispenser::new_item_motion(), 10);
         }
+        if kind == Kind::Wither
+            && self.world.random.next_float() < super::viraband::DROP_CHANCE
+            && self.items().get(super::viraband::ITEM).is_some()
+        {
+            let stack = ItemStack::new(super::viraband::ITEM, 1);
+            self.spawn_item(stack, pos, dispenser::new_item_motion(), 10);
+        }
         if !xp_taken && kind.is_boss() {
             self.spawn_orbs(pos, 100);
         }

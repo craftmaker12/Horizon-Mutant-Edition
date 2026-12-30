@@ -1,0 +1,27 @@
+{
+  "template": "minecraft:paper",
+  "max_stack_size": 1,
+  "components": {
+    "minecraft:item_model": "mutant:viraband",
+    "minecraft:item_name": {
+      "translate": "item.mutant.viraband"
+    },
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:attack_speed",
+        "id": "mutant:viraband_speed_mainhand",
+        "amount": 0.25,
+        "operation": "add_multiplied_total",
+        "slot": "mainhand"
+      },
+      {
+        "type": "minecraft:attack_speed",
+        "id": "mutant:viraband_speed_offhand",
+        "amount": 0.25,
+        "operation": "add_multiplied_total",
+        "slot": "offhand"
+      }
+    ]
+  },
+  "rarity": "epic"
+}

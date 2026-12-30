@@ -39,10 +39,11 @@ pub enum Kind {
     Dog,
     TamedDog,
     VoidOrb,
+    ViraBot,
 }
 
 impl Kind {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Skeleton,
         Self::Creeper,
         Self::Enderman,
@@ -60,6 +61,7 @@ impl Kind {
         Self::Dog,
         Self::TamedDog,
         Self::VoidOrb,
+        Self::ViraBot,
     ];
 
     pub fn name(self) -> &'static str {
@@ -81,6 +83,7 @@ impl Kind {
             Self::Dog => "Mutant Hound",
             Self::TamedDog => "Loyal Mutant Hound",
             Self::VoidOrb => "Void Orb",
+            Self::ViraBot => "ViraBot.exe",
         }
     }
 
@@ -98,7 +101,7 @@ impl Kind {
             Self::Wildfire => "blaze",
             Self::Cat => "cat",
             Self::Dog | Self::TamedDog => "wolf",
-            Self::VoidOrb => "silverfish",
+            Self::VoidOrb | Self::ViraBot => "silverfish",
         }
     }
 
@@ -114,7 +117,7 @@ impl Kind {
             Self::Wildfire => Species::Blaze,
             Self::Cat => Species::Cat,
             Self::Dog | Self::TamedDog => Species::Wolf,
-            Self::VoidOrb => Species::Silverfish,
+            Self::VoidOrb | Self::ViraBot => Species::Silverfish,
         }
     }
 
@@ -137,6 +140,7 @@ impl Kind {
             Self::Dog => (1.4, 1.7, 1.4, 90.0, 0.22),
             Self::TamedDog => (1.4, 1.7, 1.4, 100.0, 0.22),
             Self::VoidOrb => (0.55, 0.55, 0.28, 1.0, 0.0),
+            Self::ViraBot => (0.6, 0.4, 0.25, 12.0, 0.3),
         }
     }
 
@@ -322,7 +326,7 @@ pub struct Mutant {
     heavy_ready: u32,
     aux_ready: u32,
     /// Where a telegraphed attack will land.
-    mark: [f64; 3],
+    pub mark: [f64; 3],
     /// A boulder's or web's flight.
     pub flight: [f64; 3],
     /// A wild spider pig stays hostile until this age.
@@ -626,6 +630,7 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
         Kind::Boulder => return boulder(m, w, events),
         Kind::Web => return classic::web(m, w, events),
         Kind::VoidOrb => return beasts::orb(m, w, events),
+        Kind::ViraBot => return virabot(m, w, events),
         _ => {}
     }
     let mut tactics = m.extra.mutant.tactics;
@@ -664,7 +669,7 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
         Kind::Dog | Kind::TamedDog => {
             beasts::hound(m, &mut tactics, w, &mut velocity, events);
         }
-        Kind::Boulder | Kind::Web | Kind::VoidOrb => {}
+        Kind::Boulder | Kind::Web | Kind::VoidOrb | Kind::ViraBot => {}
     }
     if m.fluids.in_water {
         velocity.y = 0.1;
@@ -1095,6 +1100,34 @@ fn minion(
     } else {
         walk(m, tactics, w, target, 0.22, velocity);
     }
+}
+
+/// Runs and leaps at `mark`, which the game points at prey; without one
+/// (all zero) it trails its owner.
+fn virabot(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
+    let mut tactics = m.extra.mutant.tactics;
+    let mut velocity = Vec3::new(0.0, m.velocity.y, 0.0);
+    if !m.on_ground {
+        velocity.x = m.velocity.x;
+        velocity.z = m.velocity.z;
+    }
+    if m.extra.mutant.mark != [0.0; 3] {
+        let goal = point(m.extra.mutant.mark);
+        let distance = flat(m, goal);
+        if m.on_ground && distance > 1.5 && distance < 6.0 && m.age >= tactics.leap_ready {
+            tactics.leap_ready = m.age + 20;
+            velocity = leap_velocity(m.position, goal);
+        } else if distance > 0.8 {
+            walk(m, &mut tactics, w, goal, 0.3, &mut velocity);
+        }
+    } else if let Some(p) = w.player.as_ref()
+        && flat(m, p.position) > 3.0
+    {
+        walk(m, &mut tactics, w, p.position, 0.3, &mut velocity);
+    }
+    m.extra.mutant.tactics = tactics;
+    m.velocity = velocity;
+    m.travel(w, Vec3::ZERO, events);
 }
 
 fn hostile_near(m: &Mob, w: &MobWorld) -> Option<Vec3> {

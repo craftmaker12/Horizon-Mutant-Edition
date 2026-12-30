@@ -37,6 +37,7 @@ impl Game<'_> {
             "minecraft:bow" | "minecraft:crossbow" | "minecraft:trident" => 72_000,
             "minecraft:spyglass" => 1200,
             "minecraft:brush" => 200,
+            super::viraband::ITEM => 72_000,
             _ if info.is_some_and(|i| i.bundle) => 200,
             _ if let Some(i) = self.res.items().instrument(stack) => i.use_ticks(),
             _ => match info {

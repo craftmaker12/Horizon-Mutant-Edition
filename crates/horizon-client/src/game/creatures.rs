@@ -1219,6 +1219,7 @@ impl Game<'_> {
     }
     /// LivingEntity.die / dropAllDeathLoot.
     fn mob_died(&mut self, m: &Mob) {
+        self.viraband_death(m);
         // LivingEntity.die: a sleeper gets up, and its bed is free again.
         if let Some(bed) = horizon_client::mobs::villager::sleeping_pos(m) {
             self.wake_villager(m.id);
@@ -5826,6 +5827,7 @@ impl Game<'_> {
             "mutant:mutant_tracker" => return Ok(self.use_mutant_tracker()),
             "mutant:hulk_hammer" => return Ok(self.use_hulk_hammer(stack)),
             scepter::ITEM => return Ok(self.use_scepter()),
+            super::viraband::ITEM => return Ok(self.use_viraband()),
             super::endgame::TOTEM => return Ok(self.use_cursed_totem()),
             _ if item.ends_with("_spawn_egg") => return self.use_spawn_egg(stack),
             _ => match horizon_client::projectiles::thrown_by_item(item) {

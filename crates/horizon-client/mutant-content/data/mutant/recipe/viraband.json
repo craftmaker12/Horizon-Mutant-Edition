@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "RIR",
+    "WCI",
+    "R R"
+  ],
+  "key": {
+    "R": "minecraft:redstone",
+    "I": "minecraft:netherite_ingot",
+    "W": "mutant:necrotic_core",
+    "C": "minecraft:redstone_block"
+  },
+  "result": {
+    "id": "mutant:viraband"
+  }
+}

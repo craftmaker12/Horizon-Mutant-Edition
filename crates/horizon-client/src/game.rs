@@ -210,6 +210,7 @@ mod narrator;
 mod native_builds;
 mod progression;
 mod scepter;
+mod viraband;
 #[cfg(target_os = "android")]
 mod setup {
     pub(super) mod fishing;
@@ -2659,6 +2660,7 @@ struct Game<'a> {
     /// The mutants' night milestones in this world.
     mutant_progress: progression::Progress,
     juice: juice::Juice,
+    vira: viraband::Vira,
     genes: genes::Genes,
     endgame: endgame::State,
     /// Void Pulls still dragging: where, and until which game time.
@@ -6479,6 +6481,10 @@ impl Game<'_> {
             }
             return;
         }
+        if &*stack.item == viraband::ITEM {
+            self.hold_viraband(slot, ticks);
+            return;
+        }
         if &*stack.item == "minecraft:bow" {
             self.using = Some((slot, ticks + 1));
             return;
@@ -6611,6 +6617,7 @@ impl Game<'_> {
             "minecraft:bow" if !hand_changed => self.release_bow(ticks),
             "minecraft:trident" if !hand_changed => self.release_trident(ticks),
             "minecraft:spyglass" => self.stop_spyglass(),
+            viraband::ITEM if !hand_changed => self.release_viraband(ticks),
             _ => {}
         }
     }
@@ -11468,7 +11475,8 @@ impl Game<'_> {
     pub(super) fn attack_mob(&mut self, index: usize) {
         let target_kind = self.mobs[index].kind.id.clone();
         let target_kind = format!("minecraft:{}", target_kind.trim_start_matches("minecraft:"));
-        let (amount, scale, crit, magic) = self.melee_damage(&target_kind, true);
+        let (mut amount, scale, crit, magic) = self.melee_damage(&target_kind, true);
+        let blade = self.viraband_strike(index, &mut amount);
         let sweep = self.sweep_attack_position(scale, crit);
         let (mut knockback, knockback_attack) = self.extra_knockback(&target_kind, scale);
         if self.morph() == Some(morph::Morph::Brute) {
@@ -11491,6 +11499,9 @@ impl Game<'_> {
         };
         self.mobs[index].extra.brute.critical = crit;
         let landed = self.hurt_by_player(index, amount, source);
+        if blade && landed {
+            self.mark_corrupted(self.mobs[index].id);
+        }
         if landed && old_health > 0.0 && !self.mobs[index].alive() {
             self.native_kill_event(index);
         }
@@ -19225,6 +19236,7 @@ impl<'a> Game<'a> {
             spawn_scratch: Default::default(),
             mutant_progress: Default::default(),
             juice: Default::default(),
+            vira: Default::default(),
             genes: Default::default(),
             endgame: Default::default(),
             void_pulls: Vec::new(),
