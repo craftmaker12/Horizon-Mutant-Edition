@@ -412,71 +412,171 @@ fn fill_corners(batch: &mut HudBatch, atlas: &HudAtlas, [x0, y0, x1, y1]: [i32; 
     batch.fill(atlas, left as f32, top as f32, w, h, color);
 }
 
-/// `LoadingOverlay.extractRenderState`: fills the frame with `BRAND_BACKGROUND`
-/// (Mojang red, or black when `darkMojangStudiosBackground` is set), draws the
-/// Mojang Studios logo as its two halves side by side, and the progress bar
-/// at 83.25% of the height (`extractProgressBar`, unfaded), with the stage's
-/// line above it. The logo's `MOJANG_LOGO` pipeline adds it (`SRC_ALPHA, ONE`):
-/// its texels are white, which alpha blending matches but for the red channel
-/// of the logo's soft edges, a 16/255 difference at most.
+/// Milliseconds since `start` of the last splash frame, for the menu's fade.
+static SPLASH_SEEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn splash_clock() -> f32 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_secs_f32()
+}
+
+/// How black the menu still is right after the splash (1 to 0).
+pub fn splash_fade() -> f32 {
+    let seen = SPLASH_SEEN.load(std::sync::atomic::Ordering::Relaxed);
+    if seen == 0 {
+        return 0.0;
+    }
+    (1.0 - (splash_clock() - seen as f32 / 1000.0) / 0.8).clamp(0.0, 1.0)
+}
+
+fn splash_line(
+    batch: &mut HudBatch,
+    atlas: &HudAtlas,
+    text: &str,
+    [x, y]: [f32; 2],
+    scale: f32,
+    color: u32,
+) {
+    let half = (HudBatch::text_width(atlas, text) / 2.0).floor();
+    let start = batch.vertices.len();
+    batch.text(atlas, text, x - half, y, color, false);
+    batch.scale_since(start, x, y, scale, scale);
+}
+
+/// The gothic splash: the emblem in crimson mist over a DNA vial that fills
+/// with `progress`.
 pub fn draw_loading_overlay(
     batch: &mut HudBatch,
     atlas: &HudAtlas,
-    line: &str,
+    _line: &str,
     progress: f32,
-    dark: bool,
+    _dark: bool,
 ) {
+    use crate::hud::rgba;
     let (w, h) = (batch.width, batch.height);
-    batch.fill(atlas, 0.0, 0.0, w, h, brand_background(dark));
-    let (x, y, half_width, logo_height) = logo_layout(w, h);
-    if let Some(r) = atlas.sprites.get(MOJANG_STUDIOS_LOGO).copied() {
-        // blit(.., u, v, width, height, 120, 60, 120, 120): the left half
-        // samples the texture's top half from u = -0.0625, the right half its
-        // bottom half from u = 0.0625 (clamped, as the logo's sampler is).
-        let at = |u: f32, v: f32| {
-            let (u, v) = ((u / 120.0).clamp(0.0, 1.0), v / 120.0);
-            (r.u0 + (r.u1 - r.u0) * u, r.v0 + (r.v1 - r.v0) * v)
-        };
-        for (i, (u, v)) in [(-0.0625, 0.0), (0.0625, 60.0)].into_iter().enumerate() {
-            let (u0, v0) = at(u, v);
-            let (u1, v1) = at(u + 120.0, v + 60.0);
-            let half = crate::hud::Rect {
-                u0,
-                v0,
-                u1,
-                v1,
-                ..r
-            };
-            let left = x + i as i32 * half_width;
-            let (lw, lh) = (half_width as f32, logo_height as f32);
-            batch.rect_uv(left as f32, y as f32, lw, lh, half, u32::MAX);
+    let t = splash_clock();
+    SPLASH_SEEN.store(
+        (t * 1000.0).max(1.0) as u64,
+        std::sync::atomic::Ordering::Relaxed,
+    );
+    let progress = progress.clamp(0.0, 1.0);
+    batch.fill(atlas, 0.0, 0.0, w, h, rgba(9, 6, 12, 255));
+    for i in 0..18u8 {
+        let seed = f32::from(i) * 0.618_034;
+        let width = w * (0.2 + 0.25 * seed.fract());
+        let x =
+            (seed * 7.0 + t * (0.01 + 0.02 * (seed * 3.0).fract())).fract() * (w + width) - width;
+        let y = h * (0.15 + 0.6 * (seed * 5.0).fract());
+        for (grow, alpha) in [(0.0, 12), (4.0, 8), (9.0, 5)] {
+            batch.fill(
+                atlas,
+                x + grow * 3.0,
+                y - grow,
+                width - grow * 6.0,
+                6.0 + grow * 2.0,
+                rgba(130, 8, 30, alpha),
+            );
         }
     }
-    let bar_y = (f64::from(h) * 0.8325) as i32;
-    let x_center = (w as i32) / 2;
-    let [x0, y0, x1, y1] = [
-        x_center - half_width,
-        bar_y - 5,
-        x_center + half_width,
-        bar_y + 5,
-    ];
-    let filled = (((x1 - x0) - 2) as f32 * progress.clamp(0.0, 1.0)).ceil() as i32;
-    let white = u32::MAX;
-    fill_corners(batch, atlas, [x0 + 2, y0 + 2, x0 + filled, y1 - 2], white);
-    fill_corners(batch, atlas, [x0 + 1, y0, x1 - 1, y0 + 1], white);
-    fill_corners(batch, atlas, [x0 + 1, y1, x1 - 1, y1 - 1], white);
-    fill_corners(batch, atlas, [x0, y0, x0 + 1, y1], white);
-    fill_corners(batch, atlas, [x1, y0, x1 - 1, y1], white);
-    let text = Text::literal(line);
-    let tw = atlas.font.width_text(&text) as i32;
-    let text_top = (y0 - 9 - 3) as f32;
-    batch.text_styled(
+    let cycle = (t * 0.9).fract();
+    let beat =
+        (-((cycle - 0.1) * 12.0).powi(2)).exp() + 0.6 * (-((cycle - 0.32) * 12.0).powi(2)).exp();
+    let alpha = (t / 1.2).clamp(0.0, 1.0);
+    let a = |v: f32| (v * alpha) as u8;
+    let centre = (w / 2.0).floor();
+    let top = (h * 0.28).floor();
+    let big = 4.0 + beat * 0.15;
+    splash_line(
+        batch,
         atlas,
-        &text,
-        (x_center - tw / 2) as f32,
-        text_top,
-        white,
-        true,
+        "HORIZON",
+        [centre + 1.5, top + 2.0],
+        big,
+        rgba(150, 10, 25, a(120.0 + 135.0 * beat.min(1.0))),
+    );
+    splash_line(
+        batch,
+        atlas,
+        "HORIZON",
+        [centre, top],
+        big,
+        rgba(226, 232, 224, a(255.0)),
+    );
+    splash_line(
+        batch,
+        atlas,
+        "MUTANT EDITION",
+        [centre, top + 40.0],
+        2.0,
+        rgba(150, 236, 70, a(255.0)),
+    );
+    // The vial: glass tube, serum, bubbles and iron caps.
+    let width = (w * 0.55).min(240.0).floor();
+    let x = (centre - width / 2.0).floor();
+    let y = (h * 0.74).floor();
+    batch.fill(
+        atlas,
+        x - 1.0,
+        y - 1.0,
+        width + 2.0,
+        16.0,
+        rgba(170, 200, 210, 120),
+    );
+    batch.fill(atlas, x, y, width, 14.0, rgba(14, 16, 22, 255));
+    let filled = (width * progress).floor();
+    let bands = 24;
+    for i in 0..bands {
+        let from = width * i as f32 / bands as f32;
+        if from >= filled {
+            break;
+        }
+        let k = i as f32 / bands as f32;
+        let mix = |g: f32, r: f32| (g + (r - g) * k) as u8;
+        let part = (width / bands as f32 + 1.0).min(filled - from);
+        batch.fill(
+            atlas,
+            x + from,
+            y + 2.0,
+            part,
+            10.0,
+            rgba(mix(30.0, 190.0), mix(210.0, 20.0), mix(110.0, 45.0), 255),
+        );
+    }
+    for i in 0..10u8 {
+        let seed = f32::from(i) * 0.618_034;
+        let bx = (seed * 3.0 + t * 0.12).fract() * filled;
+        let by = y + 10.0 - (seed * 5.0 + t * 0.8).fract() * 7.0;
+        batch.fill(atlas, x + bx, by, 1.0, 1.0, rgba(230, 255, 230, 170));
+    }
+    batch.fill(atlas, x, y + 2.0, width, 2.0, rgba(255, 255, 255, 40));
+    for cap in [x - 9.0, x + width + 1.0] {
+        batch.fill(atlas, cap, y - 4.0, 8.0, 22.0, rgba(72, 70, 80, 255));
+        batch.fill(
+            atlas,
+            cap + 1.0,
+            y - 3.0,
+            2.0,
+            20.0,
+            rgba(130, 128, 140, 255),
+        );
+    }
+    let status = if progress < 0.33 {
+        "Initializing GPU Shaders..."
+    } else if progress < 0.7 {
+        "Splicing Mutant Genes..."
+    } else {
+        "Awakening Titans..."
+    };
+    splash_line(
+        batch,
+        atlas,
+        status,
+        [centre, y + 24.0],
+        1.0,
+        rgba(200, 190, 205, 255),
     );
 }
 

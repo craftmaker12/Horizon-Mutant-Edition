@@ -92,6 +92,33 @@ fn recover_issues(dir: &Path) -> [Option<crate::save::DatIssue>; 2] {
 /// apart): the title's top.
 /// `LogoRenderer.extractRenderState`: the logo's top 44 of 64 rows, then the
 /// edition banner's top 14 of 16 rows overlapping its bottom by 7.
+/// Seconds the camera takes to dive into the chasm.
+const DIVE_SECONDS: f32 = 0.9;
+
+/// The mutant lab's field notes, over the menu.
+fn draw_codex(atlas: &HudAtlas, batch: &mut HudBatch, w: f32, h: f32) {
+    batch.fill(atlas, 0.0, 0.0, w, h, rgba(8, 6, 12, 225));
+    let lines = [
+        "MUTANT LAB / CODEX",
+        "Brute: smashes and slams. Fire ends it when downed.",
+        "Warden: the chest core flares before it screams.",
+        "Wither: rears back before its skulls.",
+        "Bosses leave DNA vials. Splice them at the Alchemy Table.",
+        "Up to three mutations. Tap sneak twice to strike.",
+        "Ward lights keep monsters 24 blocks away.",
+    ];
+    let top = (h / 2.0 - 60.0).max(8.0).floor();
+    for (i, line) in lines.into_iter().enumerate() {
+        let x = ((w - HudBatch::text_width(atlas, line)) / 2.0).floor();
+        let color = if i == 0 {
+            rgba(150, 236, 70, 255)
+        } else {
+            rgba(214, 208, 220, 255)
+        };
+        batch.text(atlas, line, x, top + i as f32 * 14.0, color, true);
+    }
+}
+
 fn draw_logo(atlas: &HudAtlas, batch: &mut HudBatch, w: f32) {
     let centre = (w / 2.0).floor();
     // A dark band behind the name, fading out below.
@@ -99,7 +126,14 @@ fn draw_logo(atlas: &HudAtlas, batch: &mut HudBatch, w: f32) {
         let y = 22.0 + i as f32 * 10.0;
         batch.fill(atlas, 0.0, y, w, 10.0, rgba(6, 0, 10, alpha));
     }
-    horror_line(atlas, batch, "HORIZON", [centre, 27.0], 4.0, [226, 232, 224]);
+    horror_line(
+        atlas,
+        batch,
+        "HORIZON",
+        [centre, 27.0],
+        4.0,
+        [226, 232, 224],
+    );
     horror_line(
         atlas,
         batch,
@@ -120,10 +154,7 @@ fn horror_line(
     [r, g, b]: [u8; 3],
 ) {
     let half = HudBatch::text_width(atlas, text) / 2.0;
-    for (offset, colour) in [
-        (1.0, rgba(120, 8, 20, 255)),
-        (0.0, rgba(r, g, b, 255)),
-    ] {
+    for (offset, colour) in [(1.0, rgba(120, 8, 20, 255)), (0.0, rgba(r, g, b, 255))] {
         let start = batch.vertices.len();
         batch.text(atlas, text, -half.floor(), 0.0, colour, false);
         for v in &mut batch.vertices[start..] {
@@ -452,6 +483,9 @@ pub struct Title {
     erase_check: Cell<[f32; 4]>,
     /// The folder to open next, once that backup has finished.
     open_request: Option<String>,
+    /// PLAY was pressed: since when, and the world the dive ends in.
+    dive: Option<(std::time::Instant, String)>,
+    codex_open: Cell<bool>,
     /// EditWorldScreen's and WorldOpenFlows' `SystemToast` and its slide.
     toast: Option<(crate::toasts::Slide, WorldToast)>,
     icons: RefCell<std::collections::HashMap<PathBuf, (std::time::SystemTime, Option<Vec<u8>>)>>,
@@ -752,6 +786,8 @@ impl Title {
             optimize: None,
             erase_check: Cell::new([0.0; 4]),
             open_request: None,
+            dive: None,
+            codex_open: Cell::new(false),
             toast: None,
             icons: RefCell::new(std::collections::HashMap::new()),
             uploaded_icon_slots: RefCell::new(std::collections::HashMap::new()),
@@ -1206,6 +1242,14 @@ impl Title {
     }
     /// The world a finished backup made before its upgrade opens next.
     pub fn take_open_request(&mut self) -> Option<String> {
+        if self
+            .dive
+            .as_ref()
+            .is_some_and(|d| d.0.elapsed().as_secs_f32() >= DIVE_SECONDS)
+        {
+            crate::gfx::panorama::set_menu([0.0; 2], 0.0);
+            return self.dive.take().map(|d| d.1);
+        }
         self.open_request.take()
     }
     /// `WorldOpenFlows.openWorldLoadLevelData` for a world opened without the list (the control
@@ -1631,61 +1675,45 @@ impl Title {
         };
         match &self.mode {
             Mode::Main => {
-                let cx = (w / 2.0).floor();
-                let y = (h / 4.0).floor() + 48.0;
-                let mut buttons = vec![
-                    b(
-                        cx - 100.0,
-                        y,
-                        200.0,
-                        &lang::get_or("menu.singleplayer", "Singleplayer"),
+                if self.dive.is_some() {
+                    return Vec::new();
+                }
+                if self.codex_open.get() {
+                    return vec![b(
+                        (w / 2.0).floor() - 75.0,
+                        h - 40.0,
+                        150.0,
+                        "CLOSE",
                         true,
-                        1,
-                    ),
+                        131,
+                    )];
+                }
+                // Down the left side, the moon and the titan stay clear.
+                let x = 16.0;
+                let y = (h / 4.0).floor() + 36.0;
+                let last = self.last_world().is_some();
+                let mut buttons = vec![
+                    b(x, y, 150.0, "PLAY", true, if last { 8 } else { 1 }),
+                    b(x, y + 24.0, 150.0, "MUTANT LAB / CODEX", true, 130),
+                    b(x, y + 48.0, 150.0, "SETTINGS", true, 3),
+                    b(x, y + 80.0, 74.0, "Worlds", true, 1),
                     b(
-                        cx - 100.0,
-                        y + 24.0,
-                        200.0,
+                        x + 76.0,
+                        y + 80.0,
+                        74.0,
                         &lang::get_or("menu.multiplayer", "Multiplayer"),
                         self.allows_multiplayer,
                         4,
                     ),
                     b(
-                        cx - 100.0,
-                        y + 48.0,
-                        200.0,
-                        &lang::get_or("menu.online", "Minecraft Realms"),
-                        false,
-                        0,
-                    ),
-                    b(
-                        cx - 100.0,
-                        y + 96.0,
-                        98.0,
-                        &lang::get_or("menu.options", "Options..."),
-                        true,
-                        3,
-                    ),
-                    b(
-                        cx + 2.0,
-                        y + 96.0,
-                        98.0,
+                        x,
+                        y + 104.0,
+                        74.0,
                         &lang::get_or("menu.quit", "Quit Game"),
                         true,
                         2,
                     ),
                 ];
-                // The phone build has no Realms: that row launches the last world.
-                if cfg!(target_os = "android")
-                    && self.last_world().is_some()
-                    && let Some(button) = buttons.get_mut(2)
-                {
-                    button.label = "Play Last World".into();
-                    button.enabled = true;
-                    button.id = 8;
-                }
-                // CommonButtons' icon buttons; Horizon's Join a Friend (an
-                // invite code) sits behind vanilla's Friends button.
                 for (i, (key, plain, id, icon)) in [
                     ("gui.friends.open", "Friends", 5, "friends/friends"),
                     ("options.language", "Language...", 6, "icon/language"),
@@ -1700,8 +1728,8 @@ impl Title {
                 .enumerate()
                 {
                     let mut button = b(
-                        cx - 34.0 + i as f32 * 24.0,
-                        y + 72.0,
+                        x + 78.0 + i as f32 * 24.0,
+                        y + 104.0,
                         20.0,
                         &lang::get_or(key, plain),
                         true,
@@ -2369,9 +2397,27 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
         }
         match &self.mode {
             Mode::Main => {
+                let dive = self.dive.as_ref().map_or(0.0, |d| {
+                    (d.0.elapsed().as_secs_f32() / DIVE_SECONDS).min(1.0)
+                });
+                let drag = if cursor.0 >= 0.0 && cursor.1 >= 0.0 {
+                    [
+                        (cursor.0 / w - 0.5).clamp(-0.5, 0.5),
+                        (cursor.1 / h - 0.5).clamp(-0.5, 0.5),
+                    ]
+                } else {
+                    [0.0; 2]
+                };
+                crate::gfx::panorama::set_menu(drag, dive);
                 draw_embers(atlas, batch, self.started.elapsed().as_secs_f32(), w, h);
-                draw_logo(atlas, batch, w);
-                if !hide_splash && let Some(splash) = self.splash.as_deref() {
+                draw_logo(atlas, batch, 200.0);
+                if self.codex_open.get() {
+                    draw_codex(atlas, batch, w, h);
+                }
+                if !hide_splash
+                    && !self.codex_open.get()
+                    && let Some(splash) = self.splash.as_deref()
+                {
                     let tw = HudBatch::text_width(atlas, splash);
                     let start = batch.vertices.len();
                     batch.text(
@@ -2393,7 +2439,7 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
                     for v in &mut batch.vertices[start..] {
                         let [x, y] = v.pos;
                         v.pos = [
-                            w / 2.0 + 123.0 + scale * (x * cos - y * sin),
+                            150.0 + scale * (x * cos - y * sin),
                             69.0 + scale * (x * sin + y * cos),
                         ];
                     }
@@ -2429,6 +2475,11 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
                     text = text.underlined();
                 }
                 batch.text_styled(atlas, &text, rect[0], rect[1], u32::MAX, true);
+                // Cross-fade out of the splash.
+                let fade = crate::level_loading::splash_fade();
+                if fade > 0.0 {
+                    batch.fill(atlas, 0.0, 0.0, w, h, rgba(9, 6, 12, (fade * 255.0) as u8));
+                }
             }
             Mode::Select { worlds, selected } => {
                 crate::ui::menu_background(batch, atlas, 0.0, 0.0, w, h, false);
@@ -3263,10 +3314,20 @@ Would you like to enable the Narrator or visit the Accessibility Settings?",
                 Action::None
             }
             (Mode::Main, Some(2)) => Action::Quit,
+            (Mode::Main, Some(id @ 130..=131)) => {
+                self.codex_open.set(id == 130);
+                self.focused_button = None;
+                Action::None
+            }
             (Mode::Main, Some(8)) => {
                 self.focused_button = None;
-                match self.last_world() {
-                    Some(world) => self.play(world),
+                match self.last_world().map(|world| self.play(world)) {
+                    // The camera dives first; `take_open_request` opens it.
+                    Some(Action::Play { folder }) => {
+                        self.dive = Some((std::time::Instant::now(), folder));
+                        Action::None
+                    }
+                    Some(other) => other,
                     None => Action::None,
                 }
             }

@@ -2,6 +2,8 @@
 use crate::{Result, hud::decode};
 use glam::Mat4;
 use std::path::Path;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Instant;
 use wgpu::util::DeviceExt;
 
 /// Native cube order: +X, -X, +Y, -Y, +Z, -Z (CubeMapTexture.SUFFIXES).
@@ -137,7 +139,19 @@ fn projection(width: u32, height: u32, yaw: f32, pitch: f32) -> Mat4 {
         * Mat4::from_rotation_y(yaw.to_radians())
 }
 
+/// The title's touch parallax and dive, as `f32` bits.
+static MENU_FX: [AtomicU32; 3] = [const { AtomicU32::new(0) }; 3];
+
+/// Where the pointer drags the painting (-0.5..0.5 each way) and how far the
+/// camera has dived into the chasm (0..1).
+pub fn set_menu(parallax: [f32; 2], dive: f32) {
+    for (slot, value) in MENU_FX.iter().zip([parallax[0], parallax[1], dive]) {
+        slot.store(value.to_bits(), Ordering::Relaxed);
+    }
+}
+
 pub(super) struct Panorama {
+    started: Instant,
     pipeline: wgpu::RenderPipeline,
     group: wgpu::BindGroup,
     uniform: wgpu::Buffer,
@@ -204,7 +218,7 @@ impl Panorama {
         });
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Title panorama projection"),
-            size: 64,
+            size: 80,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -213,7 +227,7 @@ impl Panorama {
             entries: &[
                 wgpu::BindGroupLayoutEntry {
                     binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX,
+                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                     ty: wgpu::BindingType::Buffer {
                         ty: wgpu::BufferBindingType::Uniform,
                         has_dynamic_offset: false,
@@ -310,6 +324,7 @@ impl Panorama {
             cache: None,
         });
         Self {
+            started: Instant::now(),
             pipeline,
             group,
             uniform,
@@ -330,6 +345,9 @@ impl Panorama {
             0,
             bytemuck::cast_slice(&projection(width, height, yaw, pitch).to_cols_array()),
         );
+        let [x, y, dive] = [0, 1, 2].map(|i| f32::from_bits(MENU_FX[i].load(Ordering::Relaxed)));
+        let fx = [self.started.elapsed().as_secs_f32(), x, y, dive];
+        queue.write_buffer(&self.uniform, 64, bytemuck::cast_slice(&fx));
     }
 
     pub(super) fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
