@@ -5828,6 +5828,7 @@ impl Game<'_> {
             "mutant:hulk_hammer" => return Ok(self.use_hulk_hammer(stack)),
             scepter::ITEM => return Ok(self.use_scepter()),
             super::viraband::ITEM => return Ok(self.use_viraband()),
+            super::tnt_launcher::ITEM => return Ok(self.use_tnt_launcher()),
             super::endgame::TOTEM => return Ok(self.use_cursed_totem()),
             _ if item.ends_with("_spawn_egg") => return self.use_spawn_egg(stack),
             _ => match horizon_client::projectiles::thrown_by_item(item) {

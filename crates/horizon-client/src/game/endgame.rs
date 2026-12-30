@@ -183,7 +183,7 @@ macro_rules! recipes {
     };
 }
 
-const RECIPES: [(&str, &str, &str); 20] = recipes![
+const RECIPES: [(&str, &str, &str); 21] = recipes![
     ("viraband", "ViraBand", "Vira-Blade, wave, dash, bots"),
     ("emerald_helmet", "Emerald Helmet", "Emerald armour"),
     ("emerald_chestplate", "Emerald Chestplate", "Emerald armour"),
@@ -228,6 +228,7 @@ const RECIPES: [(&str, &str, &str); 20] = recipes![
         "Sneak+Use: change mode"
     ),
     ("cursed_totem", "Cursed Totem", "Use: summon a Blood Moon"),
+    ("mutant_tnt_launcher", "Mutant TNT Launcher", "TNT shot, 2.5s recharge"),
 ];
 
 /// The wither serum's page, kept apart so the list above stays in item order.
@@ -244,7 +245,9 @@ fn cells(json: &str) -> [Option<String>; 9] {
     if let Some(rows) = v["pattern"].as_array() {
         for (y, row) in rows.iter().enumerate().take(3) {
             for (x, c) in row.as_str().unwrap_or("").chars().enumerate().take(3) {
-                out[y * 3 + x] = v["key"][c.to_string()].as_str().map(str::to_owned);
+                let key = &v["key"][c.to_string()];
+                // A choice of items shows its first.
+                out[y * 3 + x] = key.as_str().or_else(|| key[0].as_str()).map(str::to_owned);
             }
         }
     } else if let Some(list) = v["ingredients"].as_array() {
@@ -503,6 +506,7 @@ impl Game<'_> {
         }
         self.load_endgame();
         self.tick_viraband();
+        self.tick_tnt_launcher();
         let now = self.world.game_time;
         if now % 10 == 0 {
             self.each_player(Self::tick_tracker);

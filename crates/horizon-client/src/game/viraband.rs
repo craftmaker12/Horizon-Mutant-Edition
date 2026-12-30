@@ -40,7 +40,7 @@ impl Game<'_> {
             || self.offhand.as_ref().is_some_and(|s| &*s.item == ITEM)
     }
 
-    fn vira_dust(&mut self, at: [f64; 3], colour: [f32; 3], spread: f32, count: u32) {
+    pub(super) fn vira_dust(&mut self, at: [f64; 3], colour: [f32; 3], spread: f32, count: u32) {
         let options = ParticleOptions::dust(colour, 1.0);
         let spread = [f64::from(spread); 3];
         self.particles

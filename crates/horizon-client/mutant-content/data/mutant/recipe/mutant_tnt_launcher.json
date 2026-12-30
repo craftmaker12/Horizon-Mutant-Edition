@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "TTT",
+    " H ",
+    "III"
+  ],
+  "key": {
+    "T": "minecraft:tnt",
+    "H": "mutant:mutant_dragon_heart",
+    "I": [
+      "minecraft:iron_ingot",
+      "minecraft:netherite_ingot"
+    ]
+  },
+  "result": {
+    "id": "mutant:mutant_tnt_launcher"
+  }
+}

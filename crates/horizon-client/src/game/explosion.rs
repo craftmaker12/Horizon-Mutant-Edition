@@ -375,6 +375,7 @@ impl Game<'_> {
         );
         let pow = (1.0 - dist) * f64::from(exposure);
         let amount = ((pow * pow + pow) / 2.0 * 7.0 * diameter + 1.0) as f32;
+        let amount = amount * self.launcher.player_damage_scale();
         let d = [eye[0] - center[0], eye[1] - center[1], eye[2] - center[2]];
         let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
         let dir = if l < 1.0e-4 {

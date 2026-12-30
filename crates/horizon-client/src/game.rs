@@ -211,6 +211,7 @@ mod native_builds;
 mod progression;
 mod scepter;
 mod viraband;
+mod tnt_launcher;
 #[cfg(target_os = "android")]
 mod setup {
     pub(super) mod fishing;
@@ -2661,6 +2662,7 @@ struct Game<'a> {
     mutant_progress: progression::Progress,
     juice: juice::Juice,
     vira: viraband::Vira,
+    launcher: tnt_launcher::Launcher,
     genes: genes::Genes,
     endgame: endgame::State,
     /// Void Pulls still dragging: where, and until which game time.
@@ -19237,6 +19239,7 @@ impl<'a> Game<'a> {
             mutant_progress: Default::default(),
             juice: Default::default(),
             vira: Default::default(),
+            launcher: Default::default(),
             genes: Default::default(),
             endgame: Default::default(),
             void_pulls: Vec::new(),
