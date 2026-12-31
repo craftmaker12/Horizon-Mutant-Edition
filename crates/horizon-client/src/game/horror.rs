@@ -39,6 +39,7 @@ impl Game<'_> {
         };
         self.horror += (target - self.horror).clamp(-FADE, FADE);
         self.tick_night_dread();
+        self.tick_heartbeat();
     }
 
     /// Any survival night in the Overworld: now and then, something is heard

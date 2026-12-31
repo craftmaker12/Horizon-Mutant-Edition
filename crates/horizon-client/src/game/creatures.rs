@@ -1321,6 +1321,9 @@ impl Game<'_> {
             }
         }
         self.create_wither_rose(m);
+        if slain_by_player {
+            self.secret_hunt_kill(m, pos);
+        }
         if horizon_client::mobs::brute::is_brute(m) {
             self.brute_loot(pos, consumed);
         }
@@ -3203,6 +3206,8 @@ impl Game<'_> {
             self.combat.forget_noted(false);
             return false;
         }
+        // The Mutant Relic dulls blasts and poison.
+        let amount = self.relic_resist(amount, damage_type);
         // Sculk Titan armor muffles the boom: a fifth for each piece.
         let amount = if damage_type == "minecraft:sonic_boom" {
             amount * (1.0 - 0.2 * self.worn_pieces("mutant:sculk_titan_") as f32)
@@ -3400,6 +3405,7 @@ impl Game<'_> {
         self.give_player_effect("minecraft:wither", 40, 0);
     }
     pub(super) fn hurt_player_by(&mut self, damage_type: &str, amount: f32) {
+        let amount = self.relic_resist(amount, damage_type);
         let mut canceled = false;
         if !self.creative
             && let Some(player) = self.player.as_mut()

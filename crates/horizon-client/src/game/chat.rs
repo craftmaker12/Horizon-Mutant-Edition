@@ -457,6 +457,18 @@ impl Game<'_> {
         summonable.push("minecraft:mutant_warden".into());
         summonable.push("minecraft:mutant_wither".into());
         summonable.push("minecraft:spider_pig".into());
+        for id in [
+            "mutant_witch",
+            "mutant_spider",
+            "mutant_iron_golem",
+            "mutant_villager",
+            "mutant_cat",
+            "mutant_hound",
+            "wildfire",
+            "mutant_blaze",
+        ] {
+            summonable.push(format!("minecraft:{id}"));
+        }
         summonable.sort();
         summonable.dedup();
         reg.summonable = summonable;

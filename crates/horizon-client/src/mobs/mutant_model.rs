@@ -10,6 +10,7 @@ use crate::mesher::Vertex;
 mod beast_body;
 mod bodies;
 mod brute_body;
+mod extra_body;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mat {
@@ -386,6 +387,10 @@ pub fn draw(
                 Kind::TamedDog => beast_body::hound(&pose, true),
                 Kind::VoidOrb => beast_body::orb(m.age as f32 + alpha),
                 Kind::ViraBot => virabot(&pose),
+                Kind::Witch => extra_body::witch(&pose),
+                Kind::Spider => extra_body::spider(&pose),
+                Kind::Golem => extra_body::golem(&pose),
+                Kind::Villager => extra_body::villager(&pose),
             }
         }
     };

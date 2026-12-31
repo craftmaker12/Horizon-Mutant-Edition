@@ -210,6 +210,7 @@ mod narrator;
 mod native_builds;
 mod progression;
 mod scepter;
+mod secret;
 mod finisher;
 mod viraband;
 mod tnt_launcher;
@@ -2666,6 +2667,7 @@ struct Game<'a> {
     finisher: finisher::Finisher,
     launcher: tnt_launcher::Launcher,
     genes: genes::Genes,
+    secret: secret::Secret,
     endgame: endgame::State,
     /// Void Pulls still dragging: where, and until which game time.
     void_pulls: Vec<([f64; 3], i64)>,
@@ -19246,6 +19248,7 @@ impl<'a> Game<'a> {
             finisher: Default::default(),
             launcher: Default::default(),
             genes: Default::default(),
+            secret: Default::default(),
             endgame: Default::default(),
             void_pulls: Vec::new(),
             horror: 0.0,

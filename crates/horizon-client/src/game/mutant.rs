@@ -138,6 +138,7 @@ impl Game<'_> {
             } => self.beast_bite(mob, at, radius, damage, bleed),
             Action::Howl { at: prey } => self.beast_howl(at, prey),
             Action::VoidBurst { pos, ahead } => self.void_burst(mob, pos, ahead),
+            Action::Potion { target } => self.mutant_potion(target),
             Action::Finish => {
                 self.mob_hits_mob(
                     mob,
@@ -256,6 +257,26 @@ impl Game<'_> {
                 near += 1;
             }
         }
+    }
+
+    /// The witch's potion: poison and slowness around where it lands.
+    fn mutant_potion(&mut self, at: [f64; 3]) {
+        let centre = Vec3::new(at[0], at[1], at[2]);
+        self.death_poof(at, 1.5, 0.5);
+        self.audio
+            .play("minecraft:entity.splash_potion.break", Some(at), 1.0, 0.8);
+        let splash = move |g: &mut Self| {
+            let near = g
+                .player
+                .as_ref()
+                .is_some_and(|p| p.position.distance_squared(centre) <= 9.0);
+            if near && !g.creative && !g.spectator() {
+                g.give_player_effect("minecraft:poison", 100, 0);
+                g.give_player_effect("minecraft:slowness", 80, 1);
+            }
+        };
+        splash(self);
+        self.each_guest_hit(splash);
     }
 
     /// Slows whoever the web meant, and leaves a cobweb where mobs may.
@@ -583,6 +604,15 @@ impl Game<'_> {
                 self.death_poof(pos, 1.5, 2.5);
                 &[("mutant:wildfire_crown", 1), ("mutant:blazing_core", 1)]
             }
+            Kind::Witch => &[
+                ("minecraft:fermented_spider_eye", 2),
+                ("minecraft:glowstone_dust", 4),
+                ("minecraft:redstone", 4),
+                ("minecraft:ghast_tear", 1),
+            ],
+            Kind::Spider => &[("minecraft:string", 6), ("minecraft:spider_eye", 3)],
+            Kind::Golem => &[("minecraft:iron_ingot", 8)],
+            Kind::Villager => &[("minecraft:emerald", 6)],
             _ => return,
         };
         if !self.ui.rules.bool("mob_drops") {

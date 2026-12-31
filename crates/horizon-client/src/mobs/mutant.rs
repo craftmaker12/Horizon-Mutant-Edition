@@ -40,10 +40,14 @@ pub enum Kind {
     TamedDog,
     VoidOrb,
     ViraBot,
+    Witch,
+    Spider,
+    Golem,
+    Villager,
 }
 
 impl Kind {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 22] = [
         Self::Skeleton,
         Self::Creeper,
         Self::Enderman,
@@ -62,6 +66,10 @@ impl Kind {
         Self::TamedDog,
         Self::VoidOrb,
         Self::ViraBot,
+        Self::Witch,
+        Self::Spider,
+        Self::Golem,
+        Self::Villager,
     ];
 
     pub fn name(self) -> &'static str {
@@ -84,6 +92,10 @@ impl Kind {
             Self::TamedDog => "Loyal Mutant Hound",
             Self::VoidOrb => "Void Orb",
             Self::ViraBot => "ViraBot.exe",
+            Self::Witch => "Mutant Witch",
+            Self::Spider => "Mutant Spider",
+            Self::Golem => "Mutant Iron Golem",
+            Self::Villager => "Mutant Villager",
         }
     }
 
@@ -102,6 +114,10 @@ impl Kind {
             Self::Cat => "cat",
             Self::Dog | Self::TamedDog => "wolf",
             Self::VoidOrb | Self::ViraBot => "silverfish",
+            Self::Witch => "witch",
+            Self::Spider => "spider",
+            Self::Golem => "iron_golem",
+            Self::Villager => "villager",
         }
     }
 
@@ -118,6 +134,10 @@ impl Kind {
             Self::Cat => Species::Cat,
             Self::Dog | Self::TamedDog => Species::Wolf,
             Self::VoidOrb | Self::ViraBot => Species::Silverfish,
+            Self::Witch => Species::Witch,
+            Self::Spider => Species::Spider,
+            Self::Golem => Species::IronGolem,
+            Self::Villager => Species::Villager,
         }
     }
 
@@ -141,6 +161,10 @@ impl Kind {
             Self::TamedDog => (1.4, 1.7, 1.4, 100.0, 0.22),
             Self::VoidOrb => (0.55, 0.55, 0.28, 1.0, 0.0),
             Self::ViraBot => (0.6, 0.4, 0.25, 12.0, 0.3),
+            Self::Witch => (0.9, 3.0, 2.6, 110.0, 0.15),
+            Self::Spider => (2.4, 1.6, 1.0, 100.0, 0.22),
+            Self::Golem => (2.0, 3.6, 3.1, 220.0, 0.14),
+            Self::Villager => (1.1, 2.8, 2.4, 90.0, 0.18),
         }
     }
 
@@ -154,6 +178,10 @@ impl Kind {
                 | Self::Warden
                 | Self::Wither
                 | Self::Wildfire
+                | Self::Witch
+                | Self::Spider
+                | Self::Golem
+                | Self::Villager
         )
     }
 }
@@ -256,6 +284,8 @@ pub enum Action {
     Howl { at: [f64; 3] },
     /// The void orb breaks at `pos`; `ahead` is what stopped it.
     VoidBurst { pos: [f64; 3], ahead: [f64; 3] },
+    /// A poison and slowness potion bursting at `target`.
+    Potion { target: [f64; 3] },
     /// The critical state is over: the mutant dies now.
     Finish,
 }
@@ -279,6 +309,7 @@ pub enum State {
 
 pub mod beasts;
 mod classic;
+mod extra;
 mod wildfire;
 pub use wildfire::{PLATE_HEALTH, PLATES, broken_plates};
 const STATES: [State; 11] = [
@@ -665,6 +696,10 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
         Kind::Wildfire => {
             wildfire::ai_step(m, &mut tactics, target, &mut velocity, events);
         }
+        Kind::Witch => extra::witch(m, &mut tactics, w, target, &mut velocity, events),
+        Kind::Spider => extra::spider(m, &mut tactics, w, target, &mut velocity, events),
+        Kind::Golem => extra::golem(m, &mut tactics, w, target, &mut velocity, events),
+        Kind::Villager => extra::villager(m, &mut tactics, w, target, &mut velocity, events),
         Kind::Cat => beasts::cat(m, &mut tactics, w, &mut velocity, events),
         Kind::Dog | Kind::TamedDog => {
             beasts::hound(m, &mut tactics, w, &mut velocity, events);

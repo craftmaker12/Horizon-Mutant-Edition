@@ -569,6 +569,7 @@ impl Game<'_> {
             .filter(|m| m.0 == "minecraft:attack_speed")
             .fold(value, |v, m| v * (1.0 + m.2))
             .clamp(0.0, 1024.0)
+            * self.relic_haste()
     }
     /// The item whose attack damage and speed modifiers the player has (`attack_item`).
     pub(super) fn attack_item_info(&self) -> Option<&horizon_client::items::ItemInfo> {

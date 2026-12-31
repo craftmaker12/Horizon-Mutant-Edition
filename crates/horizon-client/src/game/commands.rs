@@ -2029,6 +2029,16 @@ impl Game<'_> {
             ("mutant_warden", horizon_client::mobs::mutant::Kind::Warden),
             ("mutant_wither", horizon_client::mobs::mutant::Kind::Wither),
             ("spider_pig", horizon_client::mobs::mutant::Kind::SpiderPig),
+            ("mutant_witch", horizon_client::mobs::mutant::Kind::Witch),
+            ("mutant_spider", horizon_client::mobs::mutant::Kind::Spider),
+            (
+                "mutant_iron_golem",
+                horizon_client::mobs::mutant::Kind::Golem,
+            ),
+            (
+                "mutant_villager",
+                horizon_client::mobs::mutant::Kind::Villager,
+            ),
             ("mutant_cat", horizon_client::mobs::mutant::Kind::Cat),
             ("mutant_hound", horizon_client::mobs::mutant::Kind::Dog),
             ("wildfire", horizon_client::mobs::mutant::Kind::Wildfire),
@@ -2037,7 +2047,16 @@ impl Game<'_> {
         .into_iter()
         .find_map(|(id, kind)| (short == id).then_some(kind))
         {
+            use horizon_client::mobs::mutant::Kind;
             let name = Text::literal(kind.name());
+            // The four newcomers answer only to creative and survival.
+            let new = matches!(
+                kind,
+                Kind::Witch | Kind::Spider | Kind::Golem | Kind::Villager
+            );
+            if new && !self.may_build() {
+                return Err(err("commands.summon.failed", &[]));
+            }
             if self.summon_mutant(kind, pos).is_none() {
                 return Err(err("commands.summon.failed", &[]));
             }
