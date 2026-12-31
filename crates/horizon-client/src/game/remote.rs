@@ -8171,6 +8171,7 @@ impl Game<'_> {
             self.send(S::Attack(play::Attack {
                 id: self.mobs[i].id as i32,
             }));
+            self.note_melee(i);
             self.remote_player_attack(i);
             self.weapon_impact();
             self.reset_attack_strength();

@@ -144,6 +144,11 @@ impl Game<'_> {
     /// Runs the screen's line for its holder, checked here whatever the client
     /// sent.
     pub(super) fn scepter_command(&mut self, line: &str) {
+        // The ViraBand finisher's button travels the same way.
+        if let Some(id) = line.strip_prefix(super::finisher::PRESS) {
+            self.finisher_press(id.parse().ok());
+            return;
+        }
         let line = line.trim().trim_start_matches('/').to_owned();
         if !self.holds_scepter() || self.spectator() || line.is_empty() {
             return;

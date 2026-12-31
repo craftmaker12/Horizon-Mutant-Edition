@@ -35,7 +35,7 @@ pub(super) struct Vira {
 }
 
 impl Game<'_> {
-    fn wears_viraband(&self) -> bool {
+    pub(super) fn wears_viraband(&self) -> bool {
         self.held().is_some_and(|s| &*s.item == ITEM)
             || self.offhand.as_ref().is_some_and(|s| &*s.item == ITEM)
     }
@@ -203,7 +203,7 @@ impl Game<'_> {
         );
     }
 
-    fn vira_hurt(&mut self, id: u32, amount: f32, source: Damage) {
+    pub(super) fn vira_hurt(&mut self, id: u32, amount: f32, source: Damage) {
         if let Some(m) = self.mobs.iter_mut().find(|m| m.id == id) {
             m.ai.last_hurt_by_player = 100;
             self.last_hurt_by_player.insert(id, self.lan_acting);
@@ -264,6 +264,7 @@ impl Game<'_> {
         }
         self.tick_corruption(now);
         self.tick_bots(now);
+        self.tick_finisher_server(now);
     }
 
     /// Speed I and a few red sparks for whoever wears it.

@@ -210,6 +210,7 @@ mod narrator;
 mod native_builds;
 mod progression;
 mod scepter;
+mod finisher;
 mod viraband;
 mod tnt_launcher;
 #[cfg(target_os = "android")]
@@ -2662,6 +2663,7 @@ struct Game<'a> {
     mutant_progress: progression::Progress,
     juice: juice::Juice,
     vira: viraband::Vira,
+    finisher: finisher::Finisher,
     launcher: tnt_launcher::Launcher,
     genes: genes::Genes,
     endgame: endgame::State,
@@ -11467,6 +11469,7 @@ impl Game<'_> {
         if !self.before_block(distance) {
             return false;
         }
+        self.note_melee(index);
         self.attack_mob(index);
         // Minecraft.startAttack swings after the attack.
         self.swing_arm();
@@ -15534,6 +15537,7 @@ impl Game<'_> {
         }
         #[cfg(target_os = "android")]
         {
+            self.draw_finisher_button(&mut hud);
             self.android_sync_pointer();
             if self.pad.touch.editor.is_none() {
                 self.pad.touch_ui.goy_mode = self.pad.touch.settings.control_style
@@ -19239,6 +19243,7 @@ impl<'a> Game<'a> {
             mutant_progress: Default::default(),
             juice: Default::default(),
             vira: Default::default(),
+            finisher: Default::default(),
             launcher: Default::default(),
             genes: Default::default(),
             endgame: Default::default(),

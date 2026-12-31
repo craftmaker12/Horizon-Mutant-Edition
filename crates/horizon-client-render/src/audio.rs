@@ -365,6 +365,37 @@ impl MixerBackend {
         }
         twin
     }
+    fn play_pcm(&mut self, samples: Vec<f32>, volume: f32) {
+        /// Marks synthesized one-shots, which the engine never destroys.
+        const TAG: &str = "horizon:pcm";
+        if !self.live {
+            return;
+        }
+        self.next += 1;
+        let Ok(mut m) = self.mixer.lock() else {
+            return;
+        };
+        m.channels.retain(|_, c| {
+            c.state != State::Stopped || c.started.as_ref().is_none_or(|s| s.0 != TAG)
+        });
+        m.channels.insert(
+            self.next,
+            Channel {
+                samples: Some((Arc::new(samples), 48_000)),
+                position: 0.0,
+                state: State::Playing,
+                gain: volume,
+                pitch: 1.0,
+                linear: None,
+                looping: false,
+                at: [0.0, 0.0, -1.0],
+                relative: true,
+                owner: self.owner,
+                world: self.world,
+                started: Some((TAG.to_owned(), std::time::Instant::now())),
+            },
+        );
+    }
     fn with(&self, channel: ChannelId, f: impl FnOnce(&mut Channel)) {
         if let Ok(mut m) = self.mixer.lock()
             && let Some(c) = m.channels.get_mut(&channel)
@@ -1343,6 +1374,10 @@ impl Audio {
     /// Plays synthesized PCM samples (`setup::fishing` / `build_mining` mini-games).
     pub fn play_samples(&mut self, _samples: Vec<f32>, _rate: u32, _volume: f32) {
         self.play_button_click();
+    }
+    /// Plays 48 kHz mono PCM synthesized by the game, once, at the listener.
+    pub fn play_pcm(&mut self, samples: Vec<f32>, volume: f32) {
+        self.backend.play_pcm(samples, volume);
     }
     /// `AbstractWidget.playButtonClickSound`: an unseeded, relative UI sound.
     pub fn play_button_click(&mut self) {

@@ -154,12 +154,19 @@ impl Game<'_> {
         m
     }
 
+    /// A longer hit-stop than `impact`'s, with its jolt.
+    pub(super) fn hitstop(&mut self, frames: u8, degrees: f32) {
+        self.impact(degrees);
+        self.juice.stop = frames;
+    }
+
     pub(super) fn jolt(&mut self, degrees: f32, seconds: f32) {
         self.juice.jolts.push((Instant::now(), degrees, seconds));
     }
 
     /// Jolts the view when a brute's smash or slam lands nearby.
     pub(super) fn tick_juice(&mut self) {
+        self.tick_finisher_window();
         let Some(from) = self.player.as_ref().map(|p| p.position) else {
             return;
         };

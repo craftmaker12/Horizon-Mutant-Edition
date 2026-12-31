@@ -755,6 +755,10 @@ impl Game<'_> {
         };
         let mut b = HudBatch::new([size.width, size.height]);
         let p = [t.location.x as f32 / b.scale, t.location.y as f32 / b.scale];
+        if t.phase == TouchPhase::Started && self.tap_finisher(p, b.width, b.height) {
+            self.pad.touch.ignore(t.id);
+            return Ok(true);
+        }
         if !self.pad.touch_ui.owns_relative(t.id)
             && !self.pad.touch_ui.owns_gesture(t.id)
             && let Some(menu_act) = self.pad.touch_ui.floating_menu_touch(
