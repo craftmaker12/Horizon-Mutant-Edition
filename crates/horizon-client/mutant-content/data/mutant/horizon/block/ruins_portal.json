@@ -1,0 +1,11 @@
+{
+  "template": "minecraft:stone",
+  "properties": {
+    "light": 11,
+    "hardness": -1.0,
+    "occludes": false
+  },
+  "collision_shapes": {
+    "default": []
+  }
+}

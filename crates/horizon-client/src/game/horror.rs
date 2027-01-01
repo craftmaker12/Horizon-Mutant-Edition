@@ -74,6 +74,15 @@ impl Game<'_> {
 
     /// Darkens the sky and pulls the fog in; costs nothing on the GPU.
     pub(super) fn horror_sky(&self, sky: &mut Sky) {
+        if self.dim == Dim::Ruins {
+            // A starless violet night with the fog close in.
+            sky.sky_color = sky.sky_color.map(|c| c * 0.12);
+            sky.fog_color = [0.09, 0.02, 0.11];
+            sky.fog_start = 14.0;
+            sky.fog_end = 80.0;
+            sky.star_brightness = 0.0;
+            return;
+        }
         let h = self.horror;
         if h <= 0.0 {
             return;

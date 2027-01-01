@@ -653,6 +653,12 @@ pub(super) fn make_streaming(
     let gen_settings = (dim == Dim::Overworld)
         .then(|| horizon_client::save::world_gen_settings(world_root))
         .flatten();
+    // The ruins are a void: a flat level without layers.
+    let gen_settings = if dim == Dim::Ruins {
+        Some(super::ruins::void_settings())
+    } else {
+        gen_settings
+    };
     let flat = gen_settings.as_ref().and_then(|s| {
         horizon_client::flatgen::FlatTerrain::from_settings(
             s,

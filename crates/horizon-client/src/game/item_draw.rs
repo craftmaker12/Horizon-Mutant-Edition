@@ -212,7 +212,7 @@ impl Game<'_> {
     /// screen of items read the same level, its sky sampled once).
     pub(super) fn item_level(&self) -> LevelState {
         let dimension = match self.dim {
-            Dim::Overworld => "minecraft:overworld",
+            Dim::Overworld | Dim::Ruins => "minecraft:overworld",
             Dim::Nether => "minecraft:the_nether",
             Dim::End => "minecraft:the_end",
         };

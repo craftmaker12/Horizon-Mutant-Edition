@@ -2011,7 +2011,10 @@ impl Game<'_> {
             dimension.has_skylight,
         )
         .unwrap_or_else(|_| super::Dim::from_id(&dimension.name).shape());
-        let same = r.dimension.name == dimension.name && keep_world;
+        // Levels may share a dimension type (the ruins use the Overworld's).
+        let same = r.dimension.name == dimension.name
+            && self.dim == Dim::from_id(&spawn.dimension)
+            && keep_world;
         r.chunk_format = Arc::new(
             r.chunk_format
                 .with_dimension(&dimension)

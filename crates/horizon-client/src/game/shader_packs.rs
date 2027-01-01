@@ -337,7 +337,7 @@ impl Game<'_> {
         }
         let name = picked.to_owned();
         let dimension = match self.dim {
-            Dim::Overworld => 0,
+            Dim::Overworld | Dim::Ruins => 0,
             Dim::Nether => -1,
             Dim::End => 1,
         };

@@ -3471,9 +3471,15 @@ impl Hub {
         (self.last_clock, self.last_rate, self.weather) =
             (entering.last_clock, entering.last_rate, entering.weather);
         self.config.dimension = dimension.to_owned();
+        // Horizon's ruins take the Overworld's type and shape.
+        let kind = if dimension == "horizon:ruins" {
+            "minecraft:overworld"
+        } else {
+            dimension
+        };
         self.dimension_type = self
             .sync
-            .id("minecraft:dimension_type", dimension)
+            .id("minecraft:dimension_type", kind)
             .unwrap_or(0);
         self.encoder
             .set_dimension(self.config.levels.get(dimension));

@@ -1,20 +1,28 @@
-//! The secret ending: the tutorial ruins raised in the sky (`DIM_RUINS`, a
-//! place in the Overworld rather than a dimension of its own), Herobrine's
-//! speech and fight, the cursed emerald and a creative-only joke.
+//! The secret ending: `DIM_RUINS`, a void dimension holding the tutorial
+//! ruins, the portal there and back, Herobrine's speech and fight, the cursed
+//! emerald and a creative-only joke.
 
 use super::commands::Target;
+use super::server_travel::LevelTeleport;
 use super::{Dim, Game};
 use horizon_client::items::ItemStack;
 use horizon_client::mobs::mutant::{self, Kind};
 use horizon_client::text::Text;
+use horizon_world::nbt::Tag;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
 pub(super) const RELIC: &str = "mutant:mutant_relic";
 pub(super) const GEM: &str = "mutant:cursed_emerald";
 const FILE: &str = "horizon-ruins.json";
-const HEIGHT: i32 = 200;
+pub(super) const DIMENSION: &str = "horizon:ruins";
+const PORTAL: &str = "mutant:ruins_portal";
+const FRAME: &str = "minecraft:obsidian";
+/// The floor's height; the plaza's middle is at x 0, z 0.
+const HEIGHT: i32 = 100;
+const ARRIVAL: [f64; 3] = [0.5, HEIGHT as f64, 0.5];
+const BOSS_AT: [f64; 3] = [0.5, HEIGHT as f64, 30.5];
 const BOSS_HEALTH: f32 = 700.0;
 const CINEMATIC: i64 = 21 * 20;
 const LEAVE_AFTER: i64 = 10 * 20;
@@ -38,15 +46,11 @@ const SPEECH: [(&str, &str); 3] = [
     ),
 ];
 
-/// What must survive a restart: what was built and where players came from.
+/// What must survive a restart: where each player goes back to.
 #[derive(Default, Serialize, Deserialize)]
 struct Saved {
     #[serde(default)]
-    blocks: Vec<([i32; 3], String)>,
-    #[serde(default)]
     returns: BTreeMap<String, [f64; 3]>,
-    #[serde(default)]
-    centre: [f64; 3],
 }
 
 struct Trial {
@@ -62,21 +66,48 @@ pub(super) struct Ruins {
     root: PathBuf,
     saved: Saved,
     trial: Option<Trial>,
-    /// The player who raised the relic, until the next tick.
-    summoner: Option<String>,
+    built: bool,
     /// Players saved from death, to be sent home.
     cast_out: Vec<String>,
+    /// Where each player last stood outside a portal.
+    outside: HashMap<String, [f64; 3]>,
+    /// Players still in the portal that brought them.
+    in_portal: HashSet<String>,
     /// When each player's emerald is ready again.
     gem_ready: HashMap<String, i64>,
 }
 
-/// A player as the trial sees them.
+/// A player of the level in place.
 struct Seen {
-    to: Target,
+    conn: u32,
     name: String,
     at: [f64; 3],
     health: f32,
-    playing: bool,
+    survival: bool,
+    creative: bool,
+}
+
+/// The generator settings of a level with no blocks at all.
+pub(super) fn void_settings() -> Tag {
+    let compound = |key: &str, value: Tag| Tag::Compound([(key.into(), value)].into());
+    let settings = Tag::Compound(
+        [
+            ("biome".into(), Tag::String("minecraft:deep_dark".into())),
+            ("layers".into(), Tag::List(Vec::new())),
+        ]
+        .into(),
+    );
+    let generator = Tag::Compound(
+        [
+            ("type".into(), Tag::String("minecraft:flat".into())),
+            ("settings".into(), settings),
+        ]
+        .into(),
+    );
+    compound(
+        "dimensions",
+        compound("minecraft:overworld", compound("generator", generator)),
+    )
 }
 
 /// 3x5 letters, a row in the low three bits, top first.
@@ -151,6 +182,13 @@ fn blueprint() -> Vec<([i32; 3], &'static str)> {
             out.push(([x, 6, z], "soul_lantern"));
         }
     }
+    // The way back, behind the arrival.
+    for x in -2..=1_i32 {
+        for y in -1..=3_i32 {
+            let frame = x == -2 || x == 1 || y == -1 || y == 3;
+            out.push(([x, y, -3], if frame { FRAME } else { PORTAL }));
+        }
+    }
     // Read from the plaza, +x is on the left.
     for (i, c) in "HEROBRINE".chars().enumerate() {
         for (row, bits) in glyph(c).into_iter().enumerate() {
@@ -166,7 +204,7 @@ fn blueprint() -> Vec<([i32; 3], &'static str)> {
 }
 
 impl Game<'_> {
-    /// Right-click with the relic: the trial starts on the next tick.
+    /// Right-click with the relic on a 4x5 obsidian frame lights it.
     pub(super) fn use_relic_portal(&mut self) -> bool {
         if !self.may_build() {
             return false;
@@ -175,12 +213,111 @@ impl Game<'_> {
         if self.remote.is_some() {
             return true;
         }
-        if self.dim != Dim::Overworld || self.ui.difficulty == 0 || self.ruins.trial.is_some() {
-            self.system_message(Text::literal("The relic stays silent.".to_owned()));
+        let Some(hit) = self.pick() else {
+            return true;
+        };
+        let cell = [0, 1, 2].map(|i| hit.pos[i] + hit.face[i]);
+        let Some(inside) = self.portal_frame(cell) else {
+            self.system_message(Text::literal(
+                "The relic wants a 4x5 obsidian frame.".to_owned(),
+            ));
+            return true;
+        };
+        for pos in inside {
+            if let Err(error) = self.set_state_named(pos, PORTAL, &[]) {
+                log::warn!("Ruins portal failed: {error}");
+            }
+        }
+        if let Some(p) = self.player.as_ref().map(|p| p.position) {
+            self.audio.play(
+                "minecraft:block.end_portal.spawn",
+                Some([p.x, p.y, p.z]),
+                1.0,
+                0.8,
+            );
+        }
+        true
+    }
+
+    fn block_is(&self, pos: [i32; 3], name: &str) -> bool {
+        let state = self.world.block(pos[0], pos[1], pos[2]);
+        &*self.res.facts().get(state).name == name
+    }
+
+    /// The six empty cells of an upright frame that holds `cell`, if the
+    /// frame is whole (corners aside).
+    fn portal_frame(&self, cell: [i32; 3]) -> Option<[[i32; 3]; 6]> {
+        for axis in [0, 2] {
+            for dx in 0..2 {
+                for dy in 0..3 {
+                    let at = |x: i32, y: i32| {
+                        let mut p = [cell[0], cell[1] - dy + y, cell[2]];
+                        p[axis] += x - dx;
+                        p
+                    };
+                    let inside = [at(0, 0), at(1, 0), at(0, 1), at(1, 1), at(0, 2), at(1, 2)];
+                    let empty = inside.iter().all(|p| {
+                        let state = self.world.block(p[0], p[1], p[2]);
+                        self.res.facts().is_air(state)
+                    });
+                    let sides = (0..3).all(|y| {
+                        self.block_is(at(-1, y), FRAME) && self.block_is(at(2, y), FRAME)
+                    });
+                    let ends = (0..2).all(|x| {
+                        self.block_is(at(x, -1), FRAME) && self.block_is(at(x, 3), FRAME)
+                    });
+                    if empty && sides && ends {
+                        return Some(inside);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// `/dimension ruins|overworld`, for creative and survival players.
+    pub(super) fn dimension_command(&mut self, target: &str) -> bool {
+        let dim = match target {
+            "ruins" => Dim::Ruins,
+            "overworld" => Dim::Overworld,
+            _ => return false,
+        };
+        let (Some(conn), true) = (self.lan_acting, self.may_build()) else {
+            self.system_message(Text::literal(
+                "Only creative and survival players may travel.".to_owned(),
+            ));
+            return true;
+        };
+        if dim == self.dim {
             return true;
         }
-        self.ruins.summoner = Some(self.acting_player_name().to_owned());
+        let name = self.acting_player_name().to_owned();
+        self.load_ruins();
+        let at = if dim == Dim::Ruins {
+            if self.dim == Dim::Overworld
+                && let Some(p) = self.player.as_ref().map(|p| p.position)
+            {
+                self.ruins.saved.returns.insert(name, [p.x, p.y, p.z]);
+                self.save_ruins();
+            }
+            ARRIVAL
+        } else {
+            self.way_home(&name)
+        };
+        self.level_teleports.push(LevelTeleport {
+            conn,
+            dim,
+            at,
+            rotation: None,
+        });
         true
+    }
+
+    /// Where `name` came from, else the world spawn.
+    fn way_home(&self, name: &str) -> [f64; 3] {
+        self.ruins.saved.returns.get(name).copied().unwrap_or_else(|| {
+            self.spawn.map_or([0.5, 80.0, 0.5], |s| [s.x, s.y, s.z])
+        })
     }
 
     /// Right-click with the cursed emerald: 41 seconds of a mutant's body.
@@ -253,7 +390,7 @@ impl Game<'_> {
     /// Whether this blow would kill a player in the trial; they are cast out
     /// instead, so a hardcore life is never lost here.
     pub(super) fn ruins_spare(&mut self, amount: f32) -> bool {
-        if self.ruins.trial.is_none() {
+        if self.ruins.trial.is_none() || self.dim != Dim::Ruins {
             return false;
         }
         let name = self.acting_player_name();
@@ -271,23 +408,37 @@ impl Game<'_> {
         dying
     }
 
+    /// The players of the level in place.
     fn ruins_players(&mut self) -> Vec<Seen> {
         let mut seen = Vec::new();
-        let mut look = |g: &mut Self| {
-            let Some(p) = g.player.as_ref() else {
+        self.each_guest_hit(|g| {
+            let (Some(conn), Some(p)) = (g.lan_acting, g.player.as_ref()) else {
                 return;
             };
             seen.push(Seen {
-                to: g.lan_acting.map_or(Target::Player, Target::Guest),
+                conn,
                 name: g.acting_player_name().to_owned(),
                 at: [p.position.x, p.position.y, p.position.z],
                 health: p.health.health(),
-                playing: !g.spectator() && p.health.health() > 0.0,
+                survival: !g.creative && !g.spectator() && p.health.health() > 0.0,
+                creative: g.creative,
             });
-        };
-        look(self);
-        self.each_guest_hit(&mut look);
+        });
         seen
+    }
+
+    fn load_ruins(&mut self) {
+        if self.ruins.root == self.world_root {
+            return;
+        }
+        self.ruins = Ruins {
+            root: self.world_root.clone(),
+            saved: std::fs::read(self.world_root.join(FILE))
+                .ok()
+                .and_then(|b| serde_json::from_slice(&b).ok())
+                .unwrap_or_default(),
+            ..Default::default()
+        };
     }
 
     fn save_ruins(&self) {
@@ -300,82 +451,89 @@ impl Game<'_> {
         }
     }
 
-    /// Takes the ruins down and removes Herobrine.
-    fn clear_ruins(&mut self) {
-        let [x, y, z] = self.ruins.saved.centre;
-        for m in &mut self.mobs {
-            if mutant::kind_of(m) == Some(Kind::Herobrine)
-                && (m.position.x - x).abs() < 40.0
-                && (m.position.y - y).abs() < 40.0
-                && (m.position.z - z).abs() < 40.0
-            {
-                m.removed = true;
-            }
-        }
-        // Top down, so torches and lanterns go before their supports.
-        let mut blocks = std::mem::take(&mut self.ruins.saved.blocks);
-        blocks.sort_by_key(|(pos, _)| std::cmp::Reverse(pos[1]));
-        for (pos, name) in blocks {
-            let state = self.world.block(pos[0], pos[1], pos[2]);
-            if *self.res.facts().get(state).name == *name
-                && let Err(error) = self.set_state_named(pos, "minecraft:air", &[])
-            {
-                log::debug!("Ruins block stayed: {error}");
-            }
-        }
-        self.ruins.trial = None;
-        self.save_ruins();
+    fn travel(&mut self, conn: u32, dim: Dim, at: [f64; 3]) {
+        self.level_teleports.push(LevelTeleport {
+            conn,
+            dim,
+            at,
+            rotation: Some([0.0, 0.0]),
+        });
     }
 
     fn send_home(&mut self, player: &Seen) {
-        if let Some(home) = self.ruins.saved.returns.remove(&player.name) {
-            self.teleport_to(player.to, home, None);
-            self.save_ruins();
+        let home = self.way_home(&player.name);
+        self.travel(player.conn, Dim::Overworld, home);
+    }
+
+    /// Anyone standing in a portal block goes through it, once.
+    fn tick_portals(&mut self, players: &[Seen]) {
+        for player in players {
+            let cell = player.at.map(|c| c.floor() as i32);
+            if !self.block_is(cell, PORTAL) {
+                self.ruins.in_portal.remove(&player.name);
+                self.ruins.outside.insert(player.name.clone(), player.at);
+                continue;
+            }
+            if !(player.survival || player.creative)
+                || !self.ruins.in_portal.insert(player.name.clone())
+            {
+                continue;
+            }
+            if self.dim == Dim::Overworld {
+                let home = self
+                    .ruins
+                    .outside
+                    .get(&player.name)
+                    .copied()
+                    .unwrap_or(player.at);
+                self.ruins.saved.returns.insert(player.name.clone(), home);
+                self.save_ruins();
+                self.travel(player.conn, Dim::Ruins, ARRIVAL);
+            } else if self.dim == Dim::Ruins {
+                self.send_home(player);
+            }
         }
     }
 
-    fn begin_trial(&mut self, summoner: &str, players: &[Seen]) {
-        let Some(from) = players.iter().find(|p| p.name == summoner).map(|p| p.at) else {
+    /// Raises the ruins once their chunks are there.
+    fn build_ruins(&mut self) {
+        let loaded = (-2..=1).all(|x| (-1..=2).all(|z| self.world.chunks.contains_key(&(x, z))));
+        if self.ruins.built || !loaded {
             return;
-        };
-        let origin = [from[0].floor() as i32, HEIGHT, from[2].floor() as i32];
+        }
         for (offset, block) in blueprint() {
-            let pos = [0, 1, 2].map(|i| origin[i] + offset[i]);
+            let pos = [offset[0], HEIGHT + offset[1], offset[2]];
+            let name = if block.contains(':') {
+                block.to_owned()
+            } else {
+                format!("minecraft:{block}")
+            };
             let state = self.world.block(pos[0], pos[1], pos[2]);
-            let name = format!("minecraft:{block}");
             if self.res.facts().is_air(state)
-                && matches!(self.set_state_named(pos, &name, &[]), Ok(true))
+                && let Err(error) = self.set_state_named(pos, &name, &[])
             {
-                self.ruins.saved.blocks.push((pos, name));
+                log::warn!("Ruins block failed: {error}");
             }
         }
-        let at = |x: f64, z: f64| {
-            [
-                f64::from(origin[0]) + x,
-                f64::from(origin[1]),
-                f64::from(origin[2]) + z,
-            ]
-        };
-        self.ruins.saved.centre = at(0.5, 30.5);
-        let Some(boss) = self.summon_mutant(Kind::Herobrine, self.ruins.saved.centre) else {
-            self.clear_ruins();
+        self.ruins.built = true;
+    }
+
+    fn remove_herobrine(&mut self) {
+        for m in &mut self.mobs {
+            if mutant::kind_of(m) == Some(Kind::Herobrine) {
+                m.removed = true;
+            }
+        }
+    }
+
+    fn begin_trial(&mut self) {
+        self.remove_herobrine();
+        let Some(boss) = self.summon_mutant(Kind::Herobrine, BOSS_AT) else {
             return;
         };
         if let Some(m) = self.mobs.iter_mut().find(|m| m.id == boss) {
             mutant::empower(m, BOSS_HEALTH);
         }
-        let near = |p: &&Seen| {
-            p.playing && (0..3).map(|i| (p.at[i] - from[i]).powi(2)).sum::<f64>() <= 256.0
-        };
-        for (n, player) in players.iter().filter(near).enumerate() {
-            self.ruins
-                .saved
-                .returns
-                .insert(player.name.clone(), player.at);
-            let x = 0.5 + (n % 5) as f64 - 2.0;
-            self.teleport_to(player.to, at(x, 0.5), Some([0.0, -10.0]));
-        }
-        self.save_ruins();
         self.ruins.trial = Some(Trial {
             started: self.world.game_time,
             boss,
@@ -392,52 +550,48 @@ impl Game<'_> {
             "minecraft:entity.wither.spawn",
             "minecraft:entity.enderman.scream",
         ];
-        let at = self.ruins.saved.centre;
+        let at = BOSS_AT;
         let pitch = 0.5 + (step * 7 % 5) as f32 * 0.06;
         self.audio
             .play(VOICES[(step % 3) as usize], Some(at), 3.0, pitch);
     }
 
-    /// The server's side of the trial, every tick.
+    /// The server's side, for the level in place, every tick.
     pub(super) fn tick_ruins(&mut self) {
-        if self.dim != Dim::Overworld {
+        if !matches!(self.dim, Dim::Overworld | Dim::Ruins) {
             return;
         }
-        if self.ruins.root != self.world_root {
-            self.ruins = super::ruins::Ruins {
-                root: self.world_root.clone(),
-                saved: std::fs::read(self.world_root.join(FILE))
-                    .ok()
-                    .and_then(|b| serde_json::from_slice(&b).ok())
-                    .unwrap_or_default(),
-                ..Default::default()
-            };
-        }
-        let idle = self.ruins.trial.is_none() && self.ruins.summoner.is_none();
-        if idle && self.ruins.saved.returns.is_empty() && self.ruins.saved.blocks.is_empty() {
-            return;
-        }
+        self.load_ruins();
         let players = self.ruins_players();
-        if let Some(summoner) = self.ruins.summoner.take() {
-            self.begin_trial(&summoner, &players);
+        self.tick_portals(&players);
+        if self.dim != Dim::Ruins {
             return;
         }
+        if players.is_empty() {
+            self.ruins.trial = None;
+            return;
+        }
+        self.build_ruins();
+        if !self.ruins.built {
+            return;
+        }
+        let floor = f64::from(HEIGHT);
         let Some(mut trial) = self.ruins.trial.take() else {
-            // Left over from a restart or a disconnect.
-            if !players.is_empty() && !self.ruins.saved.blocks.is_empty() {
-                self.clear_ruins();
-            }
             for player in &players {
-                self.send_home(player);
+                if player.at[1] < floor - 6.0 {
+                    self.teleport_to(Target::Guest(player.conn), ARRIVAL, None);
+                }
+            }
+            if self.ui.difficulty != 0 && players.iter().any(|p| p.survival) {
+                self.begin_trial();
             }
             return;
         };
         let now = self.world.game_time;
-        let floor = f64::from(HEIGHT);
         let cast_out = std::mem::take(&mut self.ruins.cast_out);
         let mut fighting = Vec::new();
         for player in players {
-            if !self.ruins.saved.returns.contains_key(&player.name) {
+            if !player.survival {
                 continue;
             }
             let lost = cast_out.contains(&player.name)
@@ -450,6 +604,12 @@ impl Game<'_> {
                     player.name
                 )));
             } else {
+                // Only these are spared a killing blow.
+                if !self.ruins.saved.returns.contains_key(&player.name) {
+                    let home = self.way_home(&player.name);
+                    self.ruins.saved.returns.insert(player.name.clone(), home);
+                    self.save_ruins();
+                }
                 fighting.push(player);
             }
         }
@@ -458,14 +618,12 @@ impl Game<'_> {
                 for player in &fighting {
                     self.send_home(player);
                 }
-                self.clear_ruins();
-            } else {
-                self.ruins.trial = Some(trial);
             }
+            self.ruins.trial = Some(trial);
             return;
         }
         if fighting.is_empty() {
-            self.clear_ruins();
+            self.remove_herobrine();
             return;
         }
         let t = now - trial.started;
@@ -486,16 +644,15 @@ impl Game<'_> {
             return;
         };
         if t < CINEMATIC {
-            let centre = self.ruins.saved.centre;
             mutant::hold(boss);
             boss.health = BOSS_HEALTH;
-            boss.position.x = centre[0];
-            boss.position.z = centre[2];
+            boss.position.x = BOSS_AT[0];
+            boss.position.z = BOSS_AT[2];
             if t % 60 == 1 || t % 140 == 1 {
                 let (english, arabic) = SPEECH[(t / 140).clamp(0, 2) as usize];
                 for player in &fighting {
                     self.show_story_lines(
-                        player.to,
+                        Target::Guest(player.conn),
                         Text::colored(arabic, RED),
                         Text::colored(english, RED),
                     );
@@ -531,7 +688,6 @@ impl Game<'_> {
                         g.mob_hits_player(3.0, at, "minecraft:magic");
                     }
                 };
-                seize(self);
                 self.each_guest_hit(&mut seize);
             }
         }

@@ -144,6 +144,11 @@ fn non_player_entity_id(t: Target) -> Option<i32> {
 impl Game<'_> {
     /// Commands.performCommand for a line without its slash.
     pub(super) fn run_command(&mut self, command: &str) -> bool {
+        if let Some(target) = command.strip_prefix("dimension ")
+            && self.dimension_command(target.trim())
+        {
+            return true;
+        }
         if command == "herobrine_meme" && self.herobrine_meme() {
             return true;
         }
@@ -815,6 +820,7 @@ impl Game<'_> {
             Dim::Overworld => 0,
             Dim::Nether => 1,
             Dim::End => 2,
+            Dim::Ruins => 3,
         });
         dims
     }

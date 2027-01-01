@@ -2938,6 +2938,8 @@ enum Dim {
     Overworld,
     Nether,
     End,
+    /// Herobrine's ruins: a void level of their own (game/ruins.rs).
+    Ruins,
 }
 impl Dim {
     fn id(self) -> &'static str {
@@ -2945,12 +2947,14 @@ impl Dim {
             Self::Overworld => "minecraft:overworld",
             Self::Nether => "minecraft:the_nether",
             Self::End => "minecraft:the_end",
+            Self::Ruins => ruins::DIMENSION,
         }
     }
     fn from_id(id: &str) -> Self {
         match id {
             "minecraft:the_nether" => Self::Nether,
             "minecraft:the_end" => Self::End,
+            ruins::DIMENSION => Self::Ruins,
             _ => Self::Overworld,
         }
     }
@@ -2961,6 +2965,7 @@ impl Dim {
             Self::Overworld => LevelShape::OVERWORLD,
             Self::Nether => LevelShape::NETHER,
             Self::End => LevelShape::END,
+            Self::Ruins => LevelShape::OVERWORLD,
         }
     }
 }
@@ -4094,7 +4099,7 @@ impl Game<'_> {
             .collect();
         let guest_boxes = self.lan_block_trigger_boxes();
         let dimension = match self.dim {
-            Dim::Overworld => LevelDimension::Overworld,
+            Dim::Overworld | Dim::Ruins => LevelDimension::Overworld,
             Dim::Nether => LevelDimension::Nether,
             Dim::End => LevelDimension::End,
         };
@@ -10724,7 +10729,7 @@ impl Game<'_> {
             let ambient = match self.dim {
                 Dim::Nether => 0.1,
                 Dim::End => 0.25,
-                Dim::Overworld => 0.0,
+                Dim::Overworld | Dim::Ruins => 0.0,
             };
             let darken = self.sky_darken();
             let a = alpha;

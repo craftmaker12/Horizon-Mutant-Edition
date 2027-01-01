@@ -548,7 +548,7 @@ impl Game<'_> {
             .lan
             .as_ref()
             .map_or(&[][..], |h| h.hub.guests.as_slice());
-        let mut dims: Vec<Dim> = [Dim::Overworld, Dim::Nether, Dim::End]
+        let mut dims: Vec<Dim> = [Dim::Overworld, Dim::Nether, Dim::End, Dim::Ruins]
             .into_iter()
             .filter(|d| {
                 let forced = if *d == self.dim {
