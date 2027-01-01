@@ -139,3 +139,28 @@ pub(super) fn villager(p: &Pose) -> Bone {
     root.add(body);
     root
 }
+
+/// A plain miner with empty white eyes.
+pub(super) fn herobrine(p: &Pose) -> Bone {
+    const SKIN: u32 = 0xB0_8060;
+    const SHIRT: u32 = 0x10_A0A8;
+    const TROUSERS: u32 = 0x3A_3A98;
+    const HAIR: u32 = 0x30_2010;
+    let mut root = Bone::default();
+    for side in [-1.0_f32, 1.0] {
+        let mut leg = Bone::new([side * 2.0, 12.0, 0.0], [p.stride(side), 0.0, 0.0]);
+        leg.cube([-2.0, 0.0, -2.0], [4.0, 12.0, 4.0], Mat::Cloth, TROUSERS);
+        root.add(leg);
+        let mut arm = Bone::new([side * 6.0, 2.0, 0.0], [p.stride(-side), 0.0, 0.0]);
+        arm.cube([-2.0, -2.0, -2.0], [4.0, 4.0, 4.0], Mat::Cloth, SHIRT)
+            .cube([-2.0, 2.0, -2.0], [4.0, 8.0, 4.0], Mat::Skin, SKIN);
+        root.add(arm);
+    }
+    root.cube([-4.0, 0.0, -2.0], [8.0, 12.0, 4.0], Mat::Cloth, SHIRT);
+    let mut head = Bone::at([0.0, 0.0, 0.0]);
+    head.cube([-4.0, -8.0, -4.0], [8.0, 8.0, 8.0], Mat::Skin, SKIN)
+        .cube([-4.2, -8.2, -4.2], [8.4, 2.5, 8.4], Mat::Cloth, HAIR)
+        .pair([1.0, -4.5, -4.2], [2.0, 1.0, 0.2], Mat::Glow, 0xFF_FFFF);
+    root.add(head);
+    root
+}

@@ -2039,6 +2039,7 @@ impl Game<'_> {
                 "mutant_villager",
                 horizon_client::mobs::mutant::Kind::Villager,
             ),
+            ("herobrine", horizon_client::mobs::mutant::Kind::Herobrine),
             ("mutant_cat", horizon_client::mobs::mutant::Kind::Cat),
             ("mutant_hound", horizon_client::mobs::mutant::Kind::Dog),
             ("wildfire", horizon_client::mobs::mutant::Kind::Wildfire),
@@ -2049,10 +2050,10 @@ impl Game<'_> {
         {
             use horizon_client::mobs::mutant::Kind;
             let name = Text::literal(kind.name());
-            // The four newcomers answer only to creative and survival.
+            // The newcomers answer only to creative and survival.
             let new = matches!(
                 kind,
-                Kind::Witch | Kind::Spider | Kind::Golem | Kind::Villager
+                Kind::Witch | Kind::Spider | Kind::Golem | Kind::Villager | Kind::Herobrine
             );
             if new && !self.may_build() {
                 return Err(err("commands.summon.failed", &[]));

@@ -613,6 +613,7 @@ impl Game<'_> {
             Kind::Spider => &[("minecraft:string", 6), ("minecraft:spider_eye", 3)],
             Kind::Golem => &[("minecraft:iron_ingot", 8)],
             Kind::Villager => &[("minecraft:emerald", 6)],
+            Kind::Herobrine => &[("minecraft:golden_apple", 2)],
             _ => return,
         };
         if !self.ui.rules.bool("mob_drops") {

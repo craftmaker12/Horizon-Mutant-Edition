@@ -62,7 +62,7 @@ pub(super) struct Secret {
     next_beat: i64,
 }
 
-/// What makes the heart race: mutants, bosses and Herobrine.
+/// What makes the heart race: mutants and bosses, Herobrine among them.
 fn dreadful(m: &Mob) -> bool {
     brute::is_brute(m)
         || mutant::kind_of(m).is_some_and(Kind::is_boss)
@@ -71,7 +71,6 @@ fn dreadful(m: &Mob) -> bool {
             m.species(),
             Species::Wither | Species::Warden
         )
-        || m.custom_name.as_deref() == Some("Herobrine")
 }
 
 impl Game<'_> {
@@ -147,11 +146,19 @@ impl Game<'_> {
         if self.creative || self.spectator() {
             return;
         }
+        // The Ender Dragon lives outside the mob list.
+        let dragon = self
+            .dragon
+            .as_ref()
+            .filter(|d| d.health > 0.0)
+            .map(|d| d.position);
         let nearest = self
             .mobs
             .iter()
             .filter(|m| m.alive() && !m.removed && dreadful(m))
-            .map(|m| m.position.distance_squared(from).sqrt())
+            .map(|m| m.position)
+            .chain(dragon)
+            .map(|p| p.distance_squared(from).sqrt())
             .filter(|d| *d <= HEART_RANGE)
             .min_by(f64::total_cmp);
         if let Some(distance) = nearest {

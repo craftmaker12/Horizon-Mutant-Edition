@@ -44,10 +44,11 @@ pub enum Kind {
     Spider,
     Golem,
     Villager,
+    Herobrine,
 }
 
 impl Kind {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::Skeleton,
         Self::Creeper,
         Self::Enderman,
@@ -70,6 +71,7 @@ impl Kind {
         Self::Spider,
         Self::Golem,
         Self::Villager,
+        Self::Herobrine,
     ];
 
     pub fn name(self) -> &'static str {
@@ -96,6 +98,7 @@ impl Kind {
             Self::Spider => "Mutant Spider",
             Self::Golem => "Mutant Iron Golem",
             Self::Villager => "Mutant Villager",
+            Self::Herobrine => "Herobrine",
         }
     }
 
@@ -118,6 +121,7 @@ impl Kind {
             Self::Spider => "spider",
             Self::Golem => "iron_golem",
             Self::Villager => "villager",
+            Self::Herobrine => "zombie",
         }
     }
 
@@ -138,6 +142,7 @@ impl Kind {
             Self::Spider => Species::Spider,
             Self::Golem => Species::IronGolem,
             Self::Villager => Species::Villager,
+            Self::Herobrine => Species::Zombie,
         }
     }
 
@@ -165,6 +170,7 @@ impl Kind {
             Self::Spider => (2.4, 1.6, 1.0, 100.0, 0.22),
             Self::Golem => (2.0, 3.6, 3.1, 220.0, 0.14),
             Self::Villager => (1.1, 2.8, 2.4, 90.0, 0.18),
+            Self::Herobrine => (0.62, 1.95, 1.7, 200.0, 0.2),
         }
     }
 
@@ -182,6 +188,7 @@ impl Kind {
                 | Self::Spider
                 | Self::Golem
                 | Self::Villager
+                | Self::Herobrine
         )
     }
 }
@@ -700,6 +707,7 @@ pub fn ai_step(m: &mut Mob, w: &MobWorld, events: &mut Vec<MobEvent>) {
         Kind::Spider => extra::spider(m, &mut tactics, w, target, &mut velocity, events),
         Kind::Golem => extra::golem(m, &mut tactics, w, target, &mut velocity, events),
         Kind::Villager => extra::villager(m, &mut tactics, w, target, &mut velocity, events),
+        Kind::Herobrine => extra::herobrine(m, &mut tactics, w, target, &mut velocity, events),
         Kind::Cat => beasts::cat(m, &mut tactics, w, &mut velocity, events),
         Kind::Dog | Kind::TamedDog => {
             beasts::hound(m, &mut tactics, w, &mut velocity, events);

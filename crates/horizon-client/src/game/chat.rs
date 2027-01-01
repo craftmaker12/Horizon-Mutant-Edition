@@ -458,6 +458,7 @@ impl Game<'_> {
         summonable.push("minecraft:mutant_wither".into());
         summonable.push("minecraft:spider_pig".into());
         for id in [
+            "herobrine",
             "mutant_witch",
             "mutant_spider",
             "mutant_iron_golem",

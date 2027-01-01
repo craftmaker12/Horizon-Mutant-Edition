@@ -391,6 +391,7 @@ pub fn draw(
                 Kind::Spider => extra_body::spider(&pose),
                 Kind::Golem => extra_body::golem(&pose),
                 Kind::Villager => extra_body::villager(&pose),
+                Kind::Herobrine => extra_body::herobrine(&pose),
             }
         }
     };

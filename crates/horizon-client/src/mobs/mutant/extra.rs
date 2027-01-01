@@ -1,4 +1,4 @@
-//! The witch, the spider, the iron golem and the villager.
+//! The witch, the spider, the iron golem, the villager and Herobrine.
 
 use super::*;
 
@@ -151,4 +151,36 @@ pub(super) fn villager(
 ) {
     let values = (Kind::Villager.body().4, 3.5, 7.0, 0.35, 45);
     slammer(m, tactics, w, target, velocity, events, values);
+}
+
+/// Blinks beside his prey, then strikes.
+pub(super) fn herobrine(
+    m: &mut Mob,
+    tactics: &mut Tactics,
+    w: &MobWorld,
+    target: Option<Vec3>,
+    velocity: &mut Vec3,
+    events: &mut Vec<MobEvent>,
+) {
+    let Some(target) = target else {
+        return;
+    };
+    let distance = flat(m, target);
+    face(m, target.x - m.position.x, target.z - m.position.z);
+    if distance > 7.0 && m.age >= m.extra.mutant.special_ready {
+        m.extra.mutant.special_ready = m.age + 120;
+        teleport_around(m, w, target, events);
+    } else if distance < 2.5 && m.age >= m.extra.mutant.heavy_ready {
+        m.extra.mutant.heavy_ready = m.age + 25;
+        sound(m, "entity.player.attack.strong", 0.7, events);
+        let blow = Action::Strike {
+            radius: 2.5,
+            damage: 8.0,
+            push: 0.8,
+            lift: 0.3,
+        };
+        act(m, blow, events);
+    } else {
+        chase(m, tactics, w, target, Kind::Herobrine.body().4, velocity, events);
+    }
 }
