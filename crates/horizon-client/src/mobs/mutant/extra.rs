@@ -153,7 +153,8 @@ pub(super) fn villager(
     slammer(m, tactics, w, target, velocity, events, values);
 }
 
-/// Blinks beside his prey, then strikes.
+/// Glitch Backstab, Telekinesis Throw and Ground Slam, each with its own
+/// cooldown; the last two are announced before they land.
 pub(super) fn herobrine(
     m: &mut Mob,
     tactics: &mut Tactics,
@@ -162,25 +163,91 @@ pub(super) fn herobrine(
     velocity: &mut Vec3,
     events: &mut Vec<MobEvent>,
 ) {
+    let elapsed = pose_time(m);
+    match m.extra.mutant.state {
+        State::Volley => {
+            if elapsed % 4 == 0 {
+                warn(feet(m), 4.0, "portal", events);
+            }
+            if elapsed >= 24 {
+                sound(m, "entity.evoker.cast_spell", 0.6, events);
+                let throw = Action::Strike {
+                    radius: 12.0,
+                    damage: 5.0,
+                    push: 0.4,
+                    lift: 0.9,
+                };
+                act(m, throw, events);
+                enter(m, State::Hunting, events);
+            }
+            return;
+        }
+        State::Slam => {
+            if elapsed % 4 == 0 && elapsed < 20 {
+                warn(feet(m), 6.0, "crit", events);
+            }
+            if elapsed == 20 {
+                sound(m, "entity.generic.explode", 0.6, events);
+                let slam = Action::Strike {
+                    radius: 6.0,
+                    damage: 10.0,
+                    push: 1.4,
+                    lift: 0.5,
+                };
+                act(m, slam, events);
+            }
+            if elapsed >= 32 {
+                enter(m, State::Hunting, events);
+            }
+            return;
+        }
+        _ => {}
+    }
     let Some(target) = target else {
         return;
     };
     let distance = flat(m, target);
     face(m, target.x - m.position.x, target.z - m.position.z);
-    if distance > 7.0 && m.age >= m.extra.mutant.special_ready {
-        m.extra.mutant.special_ready = m.age + 120;
-        teleport_around(m, w, target, events);
-    } else if distance < 2.5 && m.age >= m.extra.mutant.heavy_ready {
-        m.extra.mutant.heavy_ready = m.age + 25;
-        sound(m, "entity.player.attack.strong", 0.7, events);
+    if distance > 5.0 && m.age >= m.extra.mutant.special_ready {
+        m.extra.mutant.special_ready = m.age + 140;
+        backstab(m, w, target, events);
+    } else if distance < 5.0 && m.age >= m.extra.mutant.heavy_ready {
+        m.extra.mutant.heavy_ready = m.age + 160;
+        enter(m, State::Slam, events);
+    } else if distance < 12.0 && m.age >= m.extra.mutant.aux_ready {
+        m.extra.mutant.aux_ready = m.age + 220;
+        enter(m, State::Volley, events);
+    } else if distance < 2.5 && m.age >= tactics.leap_ready {
+        tactics.leap_ready = m.age + 25;
         let blow = Action::Strike {
             radius: 2.5,
-            damage: 8.0,
+            damage: 7.0,
             push: 0.8,
             lift: 0.3,
         };
         act(m, blow, events);
     } else {
         chase(m, tactics, w, target, Kind::Herobrine.body().4, velocity, events);
+    }
+}
+
+/// Blinks to just behind the prey, if there is floor there.
+fn backstab(m: &mut Mob, w: &MobWorld, target: Vec3, events: &mut Vec<MobEvent>) {
+    let k = 1.6 / flat(m, target).max(0.1);
+    let to = Vec3::new(
+        target.x + (target.x - m.position.x) * k,
+        target.y,
+        target.z + (target.z - m.position.z) * k,
+    );
+    let chest = |p: Vec3| Vec3::new(p.x, p.y + 1.0, p.z);
+    let clear = w.line_of_sight(chest(target), chest(to));
+    let floor = !w.line_of_sight(to, Vec3::new(to.x, to.y - 1.5, to.z));
+    if clear && floor {
+        sound(m, "entity.enderman.teleport", 0.5, events);
+        warn(feet(m), 0.8, "portal", events);
+        m.position = to;
+        face(m, target.x - to.x, target.z - to.z);
+        // A short breath before the knife.
+        m.extra.mutant.heavy_ready = m.extra.mutant.heavy_ready.max(m.age + 16);
     }
 }

@@ -211,6 +211,7 @@ mod native_builds;
 mod progression;
 mod scepter;
 mod secret;
+mod ruins;
 mod finisher;
 mod viraband;
 mod tnt_launcher;
@@ -2668,6 +2669,7 @@ struct Game<'a> {
     launcher: tnt_launcher::Launcher,
     genes: genes::Genes,
     secret: secret::Secret,
+    ruins: ruins::Ruins,
     endgame: endgame::State,
     /// Void Pulls still dragging: where, and until which game time.
     void_pulls: Vec<([f64; 3], i64)>,
@@ -19249,6 +19251,7 @@ impl<'a> Game<'a> {
             launcher: Default::default(),
             genes: Default::default(),
             secret: Default::default(),
+            ruins: Default::default(),
             endgame: Default::default(),
             void_pulls: Vec::new(),
             horror: 0.0,

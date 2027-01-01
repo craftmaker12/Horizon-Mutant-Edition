@@ -607,6 +607,23 @@ fn enter(m: &mut Mob, state: State, events: &mut Vec<MobEvent>) {
     });
 }
 
+/// Raises a boss above its kind's usual health.
+pub fn empower(m: &mut Mob, health: f32) {
+    let mut own = (*m.kind).clone();
+    own.max_health = health;
+    m.kind = Arc::new(own);
+    m.attrs.max_health = health;
+    m.health = health;
+}
+
+/// Keeps a boss from attacking for the next two seconds.
+pub fn hold(m: &mut Mob) {
+    let until = m.age + 40;
+    m.extra.mutant.special_ready = until;
+    m.extra.mutant.heavy_ready = until;
+    m.extra.mutant.aux_ready = until;
+}
+
 /// A client's copy of the pose the server entered.
 pub fn client_event(m: &mut Mob, event: i8) {
     if kind_of(m).is_none() {

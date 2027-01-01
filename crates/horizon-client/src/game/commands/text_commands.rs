@@ -333,6 +333,26 @@ impl Game<'_> {
         self.feedback(message);
         Ok(n as i32)
     }
+    /// A subtitle and an action bar line for the player in place or a guest.
+    pub(in super::super) fn show_story_lines(&mut self, to: Target, sub: Text, bar: Text) {
+        let packet = |text: &Text| play::Text {
+            text: component_nbt(&text.component()),
+        };
+        let (sub_packet, bar_packet) = (packet(&sub), packet(&bar));
+        let blank = Text::literal(" ");
+        let blank_packet = packet(&blank);
+        self.titles_or_packet(
+            &[to],
+            |t| t.set_subtitle(sub),
+            C::SetSubtitleText(sub_packet),
+        );
+        self.titles_or_packet(&[to], |t| t.set_title(blank), C::SetTitleText(blank_packet));
+        self.titles_or_packet(
+            &[to],
+            |t| t.set_overlay(bar, false),
+            C::SetActionBarText(bar_packet),
+        );
+    }
     /// TitleCommand's `connection.send` for each player: a guest is sent the
     /// packet, the window's own player shows it.
     fn titles_or_packet(&mut self, players: &[Target], local: impl FnOnce(&mut Titles), packet: C) {

@@ -3206,6 +3206,11 @@ impl Game<'_> {
             self.combat.forget_noted(false);
             return false;
         }
+        // In the ruins a killing blow casts the player out instead.
+        if self.ruins_spare(amount) {
+            self.combat.forget_noted(false);
+            return false;
+        }
         // The Mutant Relic dulls blasts and poison.
         let amount = self.relic_resist(amount, damage_type);
         // Sculk Titan armor muffles the boom: a fifth for each piece.
@@ -5828,6 +5833,8 @@ impl Game<'_> {
             "mutant:creeper_minion_egg" => {
                 return Ok(self.use_mutant_egg(stack, MutantKind::TamedMinion));
             }
+            super::ruins::RELIC => return Ok(self.use_relic_portal()),
+            super::ruins::GEM => return Ok(self.use_cursed_emerald()),
             "mutant:ribcage_bow" => return Ok(self.use_mutant_relic(stack, false)),
             "mutant:endersoul_hand" => return Ok(self.use_mutant_relic(stack, true)),
             "mutant:mutant_tracker" => return Ok(self.use_mutant_tracker()),

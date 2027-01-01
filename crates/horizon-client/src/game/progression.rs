@@ -36,6 +36,7 @@ impl Game<'_> {
         self.tick_beasts();
         self.tick_genes();
         self.tick_awakening();
+        self.tick_ruins();
         if self.world.game_time % 20 == 7 {
             self.tick_mutant_night();
             self.tick_horror_traces();
